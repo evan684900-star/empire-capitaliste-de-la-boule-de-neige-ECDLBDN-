@@ -11,7 +11,7 @@ npm run build    # production, dans dist/
 npm run preview  # tester le build
 ```
 
-Commandes : ZQSD, WASD, flèches ou manette ; glisse la souris pour tourner la caméra ; au tactile, glisse le doigt n'importe où. Au stand, clique ou utilise les touches 1, 2, 3 pour acheter.
+Commandes : ZQSD, WASD, flèches ou manette ; glisse la souris pour tourner la caméra ; au tactile, glisse le doigt n'importe où. Au stand, clique ou utilise les touches 1, 2, 3 pour acheter. M ouvre le menu (tenues, mission, succès), P le mode photo.
 
 Sur Vercel, importe le dépôt : Vite est détecté automatiquement (`npm run build`, dossier `dist`).
 
@@ -25,6 +25,9 @@ Sur Vercel, importe le dépôt : Vite est détecté automatiquement (`npm run bu
 | `image.js` | rendu final, éclat des lumières, qualité adaptative |
 | `rival.js`, `decrets.js` | le concurrent, les événements surprise |
 | `tresors.js`, `peuple.js` | objets à ramasser, spectateurs |
+| `carriere.js`, `missions.js`, `succes.js` | statistiques, missions et succès |
+| `gardeRobe.js`, `bonhomme.js`, `menu.js` | les tenues, celui qui les porte, le menu |
+| `photo.js` | mode photo : poses, filtres, cadres |
 | `sons.js`, `sons/` | enregistrements en domaine public ([crédits](src/sons/CREDITS.md)) |
 | `controles.js`, `camera.js`, `sauvegarde.js` | le reste du Plan |
 

@@ -14,6 +14,7 @@ export class CameraSuiveuse {
     this.regard = new THREE.Vector3();
     this.voulu = new THREE.Vector3();
     this.cible = new THREE.Vector3();
+    this.ox = this.oy = 0;
     this.fete = 0; // 0 = jeu, 1 = regarde le feu d'artifice
     this.zoom = 1;
     this.replacer(CONFIG.depart.cap, CONFIG.boule.diametreDepart);
@@ -55,6 +56,43 @@ export class CameraSuiveuse {
     this.envol = 1;
   }
 
+  /** Décale le centre de l'image (pixels), pour cadrer à côté d'un panneau. */
+  decaler(x, y, k) {
+    this.ox += (x - this.ox) * k; this.oy += (y - this.oy) * k;
+    if (Math.abs(this.ox) + Math.abs(this.oy) < 0.5) { if (this.cam.view?.enabled) this.cam.clearViewOffset(); return; }
+    this.cam.setViewOffset(innerWidth, innerHeight, this.ox, this.oy, innerWidth, innerHeight);
+  }
+
+  /** Angle le plus dégagé (et le mieux éclairé) autour du point pour y placer la caméra. */
+  angleLibre(x, z, distance, prefere, obstacles) {
+    const demi = CONFIG.jardin.taille / 2;
+    let mieux = prefere, note = -Infinity;
+    for (let i = 0; i < 24; i++) {
+      const a = prefere + (i / 24) * Math.PI * 2;
+      let degage = 1.5;
+      for (let d = 0.7; d <= distance; d += 0.4) {
+        const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+        degage = Math.min(degage, demi - Math.abs(px), demi - Math.abs(pz));
+        for (const o of obstacles) degage = Math.min(degage, Math.hypot(px - o.x, pz - o.z) - o.r * 2 - 0.2);
+      }
+      const n = degage + Math.cos(a - 1.29) * 0.4 + Math.cos(a - prefere) * 0.2; // 1,29 : côté du soleil
+      if (n > note) { note = n; mieux = a; }
+    }
+    return mieux;
+  }
+
+  /** Vise (x, y, z) depuis l'angle a, l'élévation e et la distance d. */
+  viser(x, y, z, a, e, d, dt, decalage) {
+    const k = this.calme ? 1 : 1 - Math.exp(-7 * dt);
+    this.voulu.set(x + Math.sin(a) * Math.cos(e) * d, Math.max(0.25, y + Math.sin(e) * d), z + Math.cos(a) * Math.cos(e) * d);
+    this.pos.lerp(this.voulu, k);
+    this.regard.lerp(this.cible.set(x, y, z), k);
+    this.cam.position.copy(this.pos);
+    this.cam.lookAt(this.regard);
+    this.decaler(decalage.x, decalage.y, k);
+    this.envol = 0.8;
+  }
+
   maj(jeu, dt, fete = false) {
     // sin(écart) : aucune rotation si l'on marche vers la caméra, pas de tournis.
     const allure = Math.min(1, jeu.vitesse / 3);
@@ -71,6 +109,7 @@ export class CameraSuiveuse {
     const avance = 2.9 + d * 0.5 + this.fete * 12;
     this.cible.set(jeu.x + s * avance, d * 0.45 + 0.55 + this.fete * 9, jeu.z + c * avance);
 
+    this.decaler(0, 0, 1 - Math.exp(-6 * dt));
     const k = this.saut ? 1 : 1 - Math.exp(-(9 - 7 * this.envol) * dt);
     this.envol = Math.max(0, this.envol - dt * 0.6); // de l'accueil au jeu, la caméra vole doucement
     this.saut = false;

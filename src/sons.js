@@ -113,6 +113,14 @@ export class Sons {
     if (nom === 'bourse') { this.jouer('caisse', { volume: 0.4 }); this.dire('vite', { dans: 0.6 }); }
     else { this.jouer('vent', { volume: 0.6 }); this.jouer('grelots', { volume: 0.2 }); }
   }
+  succes() {
+    if (!this.ctx || this.ctx.currentTime < (this.succesLibre ?? 0)) return; // plusieurs succès d'un coup : un seul carillon
+    this.succesLibre = this.ctx.currentTime + 1;
+    [0, 0.13, 0.26].forEach((dans, i) => this.jouer('grelot', { volume: 0.4, vitesse: 1 + i * 0.28, dans }));
+  }
+  mission() { this.jouer('pieces', { volume: 0.4 }); this.jouer('foule', { volume: 0.3, dans: 0.1 }); }
+  habit() { this.jouer('grelot', { volume: 0.25, vitesse: hasard(1.2, 1.5) }); }
+  photo() { this.jouer('pas3', { volume: 0.8, vitesse: 2.4 }); this.jouer('pas5', { volume: 0.8, vitesse: 2.8, dans: 0.09 }); }
   refus() { this.dire('non', { repos: 0.7 }); }
   tropLourd() { this.jouer('effort4', { volume: 0.65 }); }
   choc(diametre) {

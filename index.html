@@ -20,11 +20,12 @@
         <em id="bonus" hidden></em>
         <div class="jauge"><i id="jauge"></i></div>
       </div>
+      <button id="mission" hidden><span id="mission-texte"></span> <b id="mission-etat"></b></button>
     </section>
     <div id="fleche"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 35 35 20 27 5 35Z" /></svg><span id="distance">Stand</span></div>
     <nav id="boutons">
       <button id="son" aria-label="Couper le son"></button>
-      <button id="recommencer" aria-label="Recommencer la partie">↺</button>
+      <button id="ouvrir-menu" aria-label="Menu : tenues, missions, succès, photo"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><i id="nouveau" hidden></i></button>
     </nav>
     <div id="alerte" role="status" hidden></div>
     <div id="annonces" aria-live="polite"></div>
@@ -33,6 +34,61 @@
       <div id="articles"></div>
     </aside>
   </div>
+
+  <section id="menu" role="dialog" aria-label="Menu" hidden>
+    <header>
+      <div id="onglets"><button data-onglet="tenues">Tenues</button><button data-onglet="missions">Mission</button><button data-onglet="succes">Succès</button></div>
+      <button id="fermer-menu" aria-label="Fermer le menu"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </header>
+    <div id="page-tenues" class="page">
+      <div id="places"></div>
+      <div id="pieces"></div>
+      <div id="piece">
+        <div><b id="piece-nom"></b><p id="piece-note"></p></div>
+        <button id="piece-action"></button>
+        <button id="hasard" aria-label="Tenue au hasard" title="Tenue au hasard"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.500 8.500v.01M15.500 8.500v.01M12 12v.01M8.500 15.500v.01M15.500 15.500v.01"/></svg></button>
+      </div>
+    </div>
+    <div id="page-missions" class="page" hidden>
+      <div class="ordre">
+        <h2>Ordre du Parti</h2>
+        <p id="mission-titre"></p>
+        <p id="mission-avance"></p>
+        <p id="mission-prime"></p>
+        <button id="changer-mission">Refuser, avec des excuses</button>
+      </div>
+      <p id="mission-total"></p>
+    </div>
+    <div id="page-succes" class="page" hidden>
+      <p class="total"><b id="succes-total"></b> succès débloqués</p>
+      <div class="jauge"><i id="succes-jauge"></i></div>
+      <ul id="succes-liste"></ul>
+    </div>
+    <footer>
+      <button id="ouvrir-photo"><svg viewBox="0 0 24 24"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>Mode photo</button>
+      <button id="recommencer">Recommencer</button>
+    </footer>
+  </section>
+
+  <section id="photo" aria-label="Mode photo" hidden>
+    <canvas id="cadre" aria-hidden="true"></canvas>
+    <div id="photo-barre">
+      <button id="photo-pose"><small>Pose</small><span></span></button>
+      <button id="photo-filtre"><small>Filtre</small><span></span></button>
+      <button id="declencheur" aria-label="Prendre la photo"></button>
+      <button id="photo-cadre"><small>Cadre</small><span></span></button>
+      <button id="fermer-photo"><small>Retour</small><span>Au travail</span></button>
+    </div>
+  </section>
+  <dialog id="tirage" aria-label="TA photo">
+    <img id="tirage-image" alt="TA photo avec NOTRE boule" />
+    <p id="tirage-note" role="status"></p>
+    <div>
+      <button id="garder" class="principal">Enregistrer</button>
+      <button id="partager">Partager</button>
+      <button id="refaire">En refaire une</button>
+    </div>
+  </dialog>
 
   <div id="accueil" class="ecran">
     <div class="panneau">
@@ -59,8 +115,8 @@
   </div>
 
   <dialog id="confirmation">
-    <h2>Tout recommencer ?</h2>
-    <p>TON argent et tes améliorations seront redistribués au peuple. NOTRE boule repartira à 20 cm.</p>
+    <h2>Recommencer la partie ?</h2>
+    <p>TON argent et tes améliorations seront redistribués au peuple. NOTRE boule repartira à 20 cm. Tes tenues et tes succès, eux, restent à toi.</p>
     <div>
       <button id="annuler" class="principal">Non, je garde tout</button>
       <button id="confirmer">Oui, tout recommencer</button>

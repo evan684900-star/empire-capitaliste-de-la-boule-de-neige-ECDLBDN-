@@ -23,8 +23,23 @@ export class Controles {
     addEventListener('keyup', (e) => this.touches.delete(e.code));
     addEventListener('blur', () => this.relacher());
 
+    // Menu et photo : tout glissement (souris ou doigt) est confié à « studio », le pincement zoome.
+    this.studio = null; // { glisser(dx, dy), zoomer(facteur) }
+    const doigts = new Map();
+    const ecart = () => { const [a, b] = [...doigts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    zone.addEventListener('pointerdown', (e) => { if (this.studio) { doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); zone.setPointerCapture(e.pointerId); } });
+    zone.addEventListener('pointermove', (e) => {
+      const d = doigts.get(e.pointerId);
+      if (!d) return;
+      const avant = doigts.size === 2 ? ecart() : 0, dx = e.clientX - d.x, dy = e.clientY - d.y;
+      d.x = e.clientX; d.y = e.clientY;
+      if (avant) this.studio?.zoomer?.(avant / Math.max(1, ecart())); else this.studio?.glisser(dx, dy);
+    });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, (e) => doigts.delete(e.pointerId));
+    zone.addEventListener('wheel', (e) => { if (this.studio) { e.preventDefault(); this.studio.zoomer?.(Math.exp(e.deltaY * 0.001)); } }, { passive: false });
+
     // Souris : glisser fait tourner la caméra.
-    zone.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { this.souris = e.clientX; zone.setPointerCapture(e.pointerId); } });
+    zone.addEventListener('pointerdown', (e) => { if (!this.studio && e.pointerType === 'mouse' && e.button === 0) { this.souris = e.clientX; zone.setPointerCapture(e.pointerId); } });
     zone.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || this.souris === undefined) return;
       if (!e.buttons) { this.souris = undefined; return; }
@@ -35,7 +50,7 @@ export class Controles {
 
     if (!joystick) return;
     zone.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || this.doigt !== null) return;
+      if (this.studio || e.pointerType === 'mouse' || this.doigt !== null) return;
       this.doigt = e.pointerId;
       zone.setPointerCapture(e.pointerId);
       this.origine = { x: e.clientX, y: e.clientY };

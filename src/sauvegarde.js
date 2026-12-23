@@ -17,6 +17,7 @@ export function charger() {
     diametre: nombre(s.diametre),
     record: nombre(s.record), // meilleur temps, survit à « recommencer »
     son: s.son !== false,
+    carriere: s, // succès, tenues, mission : vérifiés par Carriere
   };
 }
 

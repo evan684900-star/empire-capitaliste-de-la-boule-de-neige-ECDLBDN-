@@ -184,7 +184,7 @@ export class Jeu {
   }
 
   vendre() {
-    const vendue = { x: this.x, z: this.z, diametre: this.diametre, prix: prixBoule(this.diametre, this.bonus) * this.facteur };
+    const vendue = { x: this.x, z: this.z, diametre: this.diametre, bonus: this.bonus, prix: prixBoule(this.diametre, this.bonus) * this.facteur };
     vendue.victoire = this.diametre >= victoire.diametre - 1e-6;
     vendue.premiereVictoire = vendue.victoire && !this.fini;
     if (vendue.victoire) this.fini = true;

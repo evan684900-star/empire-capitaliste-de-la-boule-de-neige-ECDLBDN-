@@ -63,6 +63,25 @@ export const CONFIG = {
     tempete: { duree: 8, repousse: 9 }, // la neige revient 9 fois plus vite
   },
 
+  // Une mission du Parti à la fois ; récompense = part du prix de la plus grosse boule possible.
+  missions: {
+    premiere: 1, // proposée après cette vente
+    recompense: 0.35,
+    recompenseMin: 10,
+    margeChrono: 2.1, // temps accordé, par rapport au temps idéal
+  },
+
+  // Prix des tenues en € (absent = offerte, ou gagnée par un succès).
+  tenues: {
+    teteNue: 5, bonnetVert: 15, casquette: 40, beret: 60, fete: 80, cacheOreilles: 90, chantier: 120, toque: 150, seau: 180, lapin: 250,
+    chapka: 300, sapin: 400, cadeau: 500, renne: 600, sorcier: 900, sombrero: 1200, viking: 2000, hautDeForme: 5000, couronne: 25000,
+    ouvrier: 50, pull: 90, lutin: 140, raye: 220, doudoune: 300, noel: 450, pingouin: 600, renneHabit: 700, neige: 800, pdg: 1500, smoking: 2500,
+    general: 3500, sapinHabit: 5000, royal: 15000,
+    moustache: 20, nezRouge: 35, carotte: 60, lunettes: 80, soleil: 250, relief: 300, ski: 450, monocle: 3000,
+    couNu: 5, echarpeRouge: 15, echarpeBleue: 15, supporter: 70, noeud: 120, grelots: 200, guirlande: 350, fraise: 1800,
+    cape: 160, sac: 200, cartable: 240, drapeau: 380, cle: 700, cadeauDos: 900, ailes: 2200, fusee: 8000,
+  },
+
   joueur: {
     vitesse: 4,
     acceleration: 9, // réactivité de la vitesse

@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { TYPES, NIVEAU_MAX, tailleMax, croissance, vitesse, coutSuivant } from './economie.js';
+import { texteMission } from './missions.js';
 import { BOUTIQUE, MESSAGE_MAX, MESSAGE_REFUS, MESSAGES_TRESOR, MESSAGES_VENTE } from './textes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,8 @@ export class Interface {
     this.derniersTextes = new Map();
     this.dernierMessage = -1;
     this.vus = new Set();
+    this.file = []; // annonces importantes en attente
+    this.actuelle = null;
     this.articles = {};
     for (const type of TYPES) {
       const el = document.createElement('div');
@@ -43,7 +46,12 @@ export class Interface {
     clic('jouer', actions.jouer);
     clic('son', actions.son);
     clic('continuer', actions.continuer);
-    clic('recommencer', () => { actions.pause(); $('confirmation').showModal(); });
+    clic('ouvrir-menu', () => actions.menu());
+    clic('mission', () => actions.menu('missions'));
+    clic('fermer-menu', actions.fermerMenu);
+    clic('ouvrir-photo', actions.photo);
+    clic('fermer-photo', actions.fermerPhoto);
+    clic('recommencer', () => { actions.fermerMenu(); actions.pause(); $('confirmation').showModal(); });
     clic('annuler', () => $('confirmation').close());
     clic('confirmer', () => { actions.recommencer(); $('confirmation').close(); });
     $('confirmation').addEventListener('close', actions.reprendre); // aussi avec Échap
@@ -111,13 +119,40 @@ export class Interface {
     el.classList.remove('achete'); void el.offsetWidth; el.classList.add('achete');
   }
 
-  annoncer(texte, titre) {
+  /**
+   * Une seule annonce à la fois. Une annonce importante (succès, mission) n'est jamais
+   * perdue : elle attend son tour, et ce qui est affiché se dépêche.
+   */
+  annoncer(texte, titre, importante = false) {
+    const a = { texte, titre, importante };
+    if (!this.suspendu && (!this.actuelle || (!importante && !this.actuelle.importante && !this.file.length))) return this.afficher(a);
+    if (!importante) this.file = this.file.filter((x) => x.importante);
+    this.file.push(a);
+    if (this.actuelle) this.programmer(2400);
+  }
+  programmer(duree) {
+    clearTimeout(this.minuterie);
+    this.minuterie = setTimeout(() => {
+      this.actuelle = null;
+      if (this.suspendu) return;
+      if (this.file.length) return this.afficher(this.file.shift());
+      const p = $('annonces').firstElementChild;
+      if (p) { p.style.opacity = 0; this.minuterie = setTimeout(() => p.remove(), 400); }
+    }, Math.max(0, duree - (performance.now() - this.actuelle.debut)));
+  }
+  /** Menu, photo, écran de fin : les annonces attendent. */
+  suspendre(oui) {
+    this.suspendu = oui;
+    if (oui) { clearTimeout(this.minuterie); this.actuelle = null; $('annonces').replaceChildren(); } else if (!this.actuelle && this.file.length) this.afficher(this.file.shift());
+  }
+
+  afficher({ texte, titre, importante }) {
+    this.actuelle = { importante, debut: performance.now() };
     const p = document.createElement('p');
     if (titre) { const b = document.createElement('b'); b.textContent = titre; p.append(b); }
     p.append(texte);
     $('annonces').replaceChildren(p);
-    clearTimeout(this.minuterie);
-    this.minuterie = setTimeout(() => { p.style.opacity = 0; this.minuterie = setTimeout(() => p.remove(), 400); }, 4200);
+    this.programmer(this.file.length ? 2400 : 4200);
   }
 
   vente(prix) {
@@ -166,8 +201,18 @@ export class Interface {
     if (ancien) $('fin-record').textContent = jeu.temps < ancien ? 'Nouveau record !' : `Record : ${duree(ancien)}`;
     $('fin-argent').textContent = euros(jeu.argent);
     $('fin-ventes').textContent = nb(jeu.ventes);
-    $('annonces').replaceChildren();
+    this.suspendre(true);
     $('hud').hidden = true;
   }
-  fermerFin() { $('fin').hidden = true; $('hud').hidden = false; }
+  fermerFin() { $('fin').hidden = true; $('hud').hidden = false; this.suspendre(false); }
+
+  nouveau(oui) { $('nouveau').hidden = !oui; }
+
+  mission(m, chrono) {
+    $('mission').hidden = !m;
+    if (!m) return;
+    this.texte('mission-texte', texteMission(m));
+    this.texte('mission-etat', chrono !== null ? `Chrono\u00a0: ${Math.floor(chrono)}\u00a0s` : m.but > 1 ? `${Math.floor(m.fait)}/${m.but}` : `+${euros(m.prime)}`);
+    $('mission').classList.toggle('tard', chrono !== null && chrono > m.s);
+  }
 }
