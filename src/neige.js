@@ -1,0 +1,126 @@
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+
+const T = CONFIG.jardin.taille;
+const N = CONFIG.neige.resolution;
+const CASE = T / N;
+const PAS_REPOUSSE = 0.1;
+
+/** Grille de neige restante (0 = herbe, 1 = neige fraîche) et sa texture. */
+export class Neige {
+  constructor() {
+    this.grille = new Float32Array(N * N).fill(1);
+    this.pixels = new Uint8Array(N * N).fill(255);
+    this.texture = new THREE.DataTexture(this.pixels, N, N, THREE.RedFormat);
+    this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
+    this.texture.unpackAlignment = 1;
+    this.texture.needsUpdate = true;
+    this.attente = 0;
+    this.sol = this.creerSol();
+  }
+
+  remplir() {
+    this.grille.fill(1);
+    this.pixels.fill(255);
+    this.texture.needsUpdate = true;
+  }
+
+  lire(x, z) {
+    const i = Math.floor((x + T / 2) / CASE), j = Math.floor((z + T / 2) / CASE);
+    return i < 0 || j < 0 || i >= N || j >= N ? 0 : this.grille[j * N + i];
+  }
+
+  /**
+   * Neige moyenne juste devant la boule, sur toute sa largeur.
+   * On sonde au-delà de la zone que la boule vient elle-même de vider : le résultat
+   * ne dépend donc pas du nombre d'images par seconde.
+   */
+  fraicheur(x, z, dx, dz, rayon) {
+    const avant = Math.max(rayon, CASE) + CASE * 1.6;
+    const n = Math.max(3, Math.ceil((rayon * 2) / CASE));
+    let total = 0;
+    for (let k = 0; k < n; k++) {
+      const cote = ((k + 0.5) / n * 2 - 1) * rayon * 0.9;
+      total += this.lire(x + dx * avant - dz * cote, z + dz * avant + dx * cote);
+    }
+    return total / n;
+  }
+
+  /** Vide un disque de la largeur de la boule, avec un bord adouci. */
+  vider(x, z, rayon) {
+    const r = Math.max(rayon, CASE * 0.75);
+    const cx = (x + T / 2) / CASE - 0.5, cz = (z + T / 2) / CASE - 0.5, rc = r / CASE + 0.5;
+    const i0 = Math.max(0, Math.ceil(cx - rc)), i1 = Math.min(N - 1, Math.floor(cx + rc));
+    const j0 = Math.max(0, Math.ceil(cz - rc)), j1 = Math.min(N - 1, Math.floor(cz + rc));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const reste = 1 - Math.min(1, rc - Math.hypot(i - cx, j - cz));
+        const k = j * N + i;
+        if (reste < this.grille[k]) {
+          this.grille[k] = reste;
+          this.pixels[k] = reste * 255;
+          this.modifiee = true;
+        }
+      }
+    }
+  }
+
+  maj(dt) {
+    this.attente += dt;
+    if (this.attente >= PAS_REPOUSSE) {
+      const plus = this.attente / CONFIG.neige.dureeRepousse;
+      this.attente = 0;
+      const { grille, pixels } = this;
+      for (let k = 0; k < grille.length; k++) {
+        if (grille[k] < 1) {
+          grille[k] = Math.min(1, grille[k] + plus);
+          pixels[k] = grille[k] * 255;
+          this.modifiee = true;
+        }
+      }
+    }
+    if (this.modifiee) { this.texture.needsUpdate = true; this.modifiee = false; }
+  }
+
+  /** Un seul grand plan : dans le jardin, la grille mélange neige et herbe ; au-delà, tout est blanc. */
+  creerSol() {
+    const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uNeige = { value: this.texture };
+      s.vertexShader = s.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vSol;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSol = vec2(position.x, -position.y);');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform sampler2D uNeige;
+          varying vec2 vSol;
+          float hasard(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+          float bruit(vec2 p) {
+            vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+            return mix(mix(hasard(i), hasard(i + vec2(1, 0)), f.x), mix(hasard(i + vec2(0, 1)), hasard(i + vec2(1, 1)), f.x), f.y);
+          }
+          float neigeEn(vec2 p) {
+            vec2 uv = p / ${T.toFixed(1)} + .5;
+            vec2 d = step(vec2(0), uv) * step(uv, vec2(1));
+            return mix(1., texture2D(uNeige, uv).r, d.x * d.y);
+          }`)
+        .replace('#include <map_fragment>', `
+          float fin = bruit(vSol * 9.), gros = bruit(vSol * .35);
+          float couche = neigeEn(vSol);
+          float blanc = smoothstep(.06, .94, couche + (fin - .5) * .5 * (1. - couche));
+          vec3 herbe = mix(vec3(.075, .16, .05), vec3(.2, .33, .09), bruit(vSol * vec2(26., 19.)));
+          herbe = mix(herbe, vec3(.24, .2, .1), gros * .35);
+          vec3 poudre = mix(vec3(.74, .83, .96), vec3(.95, .97, 1.), .35 + .45 * gros + .2 * fin);
+          diffuseColor.rgb = mix(herbe, poudre, blanc);`)
+        .replace('#include <normal_fragment_maps>', `
+          float e = ${(CASE * 0.8).toFixed(4)};
+          vec2 pente = vec2(neigeEn(vSol + vec2(e, 0.)) - neigeEn(vSol - vec2(e, 0.)), neigeEn(vSol + vec2(0., e)) - neigeEn(vSol - vec2(0., e)));
+          vec2 dune = vec2(bruit(vSol * .8 + 7.) - .5, bruit(vSol * .8 + 31.) - .5) * .28;
+          normal = normalize((viewMatrix * vec4(normalize(vec3(-pente.x * .9 + dune.x, 1., -pente.y * .9 + dune.y)), 0.)).xyz);`);
+    };
+    const sol = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), mat);
+    sol.rotation.x = -Math.PI / 2;
+    sol.receiveShadow = true;
+    return sol;
+  }
+}
