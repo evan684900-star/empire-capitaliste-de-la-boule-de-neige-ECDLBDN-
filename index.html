@@ -3,10 +3,69 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1c2350" />
+  <meta name="description" content="Roule NOTRE boule de neige, remplis TON portefeuille. Un petit jeu 3D de Noël." />
+  <link rel="icon" href="/icone.svg" type="image/svg+xml" />
   <title>Empire Capitaliste de la Boule de Neige</title>
 </head>
 <body>
-  <canvas id="scene"></canvas>
+  <canvas id="scene" aria-label="Jardin enneigé en 3D"></canvas>
+  <div id="joystick" aria-hidden="true"><i></i></div>
+
+  <div id="hud" hidden>
+    <section id="compteurs">
+      <div class="etiquette argent"><span>TON argent</span><strong id="argent">0 €</strong></div>
+      <div class="etiquette boule">
+        <span>NOTRE boule</span><strong id="diametre">0,20 m</strong>
+        <div class="jauge"><i id="jauge"></i></div>
+        <small id="maximum">max 0,6 m</small>
+      </div>
+    </section>
+    <div id="fleche"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 35 35 20 27 5 35Z" /></svg><span id="distance">Stand</span></div>
+    <nav id="boutons">
+      <button id="son" aria-label="Couper le son"></button>
+      <button id="recommencer" aria-label="Recommencer la partie">↺</button>
+    </nav>
+    <div id="alerte" role="status" hidden></div>
+    <div id="annonces" aria-live="polite"></div>
+    <aside id="boutique" aria-label="Boutique du stand" hidden>
+      <h2>Boutique du peuple <small>(paiement individuel)</small></h2>
+      <div id="articles"></div>
+    </aside>
+  </div>
+
+  <div id="accueil" class="ecran">
+    <div class="panneau">
+      <h1><small>Empire Capitaliste</small> <small>de la</small> Boule de Neige</h1>
+      <p class="devise">Car c'est NOTRE boule de neige</p>
+      <button id="jouer" class="principal">Rouler pour le peuple</button>
+      <p class="aide clavier"><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd>, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><br />pour pousser NOTRE boule</p>
+      <p class="aide tactile">Glisse ton doigt n'importe où pour pousser NOTRE boule</p>
+    </div>
+  </div>
+
+  <div id="fin" class="ecran" hidden>
+    <div class="panneau">
+      <p class="bilan">NOTRE boule est immense.<br />TON compte en banque aussi.</p>
+      <h1>Joyeux Noël !</h1>
+      <dl>
+        <div><dt>Temps de jeu</dt><dd id="fin-temps"></dd></div>
+        <div><dt>TON argent</dt><dd id="fin-argent"></dd></div>
+        <div><dt>Boules vendues</dt><dd id="fin-ventes"></dd></div>
+      </dl>
+      <button id="continuer" class="principal">Continuer à t'enrichir</button>
+    </div>
+  </div>
+
+  <dialog id="confirmation">
+    <h2>Tout recommencer ?</h2>
+    <p>TON argent et tes améliorations seront redistribués au peuple. NOTRE boule repartira à 20 cm.</p>
+    <div>
+      <button id="annuler" class="principal">Non, je garde tout</button>
+      <button id="confirmer">Oui, tout recommencer</button>
+    </div>
+  </dialog>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
