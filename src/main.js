@@ -57,6 +57,7 @@ const jeu = new Jeu(neige, decor.obstacles, {
     tresors.vider();
     peuple.acclamer(victoire ? 25 : 0.6 + diametre * 0.35);
     boule.apparaitre();
+    bonhomme.reagir('joie', victoire ? 4 : 1.2);
     sons.vente(prix, victoire);
     navigator.vibrate?.(victoire ? [60, 60, 60, 60, 200] : 40);
     if (victoire) { effets.artifice(premiereVictoire ? 60 : 7); sons.noel(premiereVictoire); }
@@ -71,6 +72,7 @@ const jeu = new Jeu(neige, decor.obstacles, {
   choc({ x, z }) {
     sons.choc(jeu.diametre);
     camera.secouer(jeu.diametre);
+    bonhomme.reagir(jeu.diametre > 1.5 ? 'peine' : 'surprise', 0.7);
     effets.impact(x, z, jeu.diametre);
     const sapin = decor.secouer(x, z);
     if (sapin) effets.neigeDuSapin(sapin);
@@ -115,7 +117,7 @@ scene.add(neige.sol, boule.mesh, bonhomme.groupe);
 
 // --- Le concurrent
 const bouleRivale = new Boule('#c4b4d6');
-const bonhommeRival = new Bonhomme({ tete: 'hautDeForme', manteau: 'concurrent', visage: 'moustache', cou: 'echarpeRouge' });
+const bonhommeRival = new Bonhomme({ tete: 'hautDeForme', manteau: 'concurrent', visage: 'moustache', cou: 'echarpeRouge' }, { cheveux: '#57505f', humeur: 'ruse' });
 scene.add(bouleRivale.mesh, bonhommeRival.groupe);
 let rivalPresente = false;
 const rival = new Rival(neige, decor.obstacles, {
