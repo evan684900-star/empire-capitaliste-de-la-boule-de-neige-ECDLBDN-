@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { TYPES, NIVEAU_MAX, prixBoule, tailleMax, croissance, vitesse, coutSuivant } from './economie.js';
 
-const { boule: B, joueur: J, stand: S, jardin, depart, victoire } = CONFIG;
+const { boule: B, joueur: J, stand: S, jardin, depart, victoire, tresors: T } = CONFIG;
 const DEMI = jardin.taille / 2;
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 const ecartAngle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -11,7 +11,7 @@ export class Jeu {
   /**
    * @param neige grille { fraicheur(x, z, dx, dz, rayon), vider(x, z, rayon) }
    * @param obstacles cercles { x, z, r }
-   * @param ev rappels { vente, max, refus, boutique, achat, choc }
+   * @param ev rappels { vente, max, refus, boutique, achat, choc, ramasse }
    */
   constructor(neige, obstacles, ev = {}) {
     this.neige = neige;
@@ -33,6 +33,8 @@ export class Jeu {
     this.vitesse = 0;
     this.dx = this.dz = 0; // déplacement réel du dernier pas
     this.fraicheur = 0;
+    this.bonus = 0;
+    this.semer();
     this.pret = true; // faux tant qu'on n'est pas ressorti de la zone après une vente
     this.derniereVente = this.dernierChoc = -Infinity;
     this.bloque = false;
@@ -53,6 +55,40 @@ export class Jeu {
     const a = this.cap + 0.95 * Math.max(0, 1 - this.diametre / 0.9);
     this.jx = this.x - Math.sin(a) * this.ecart;
     this.jz = this.z - Math.cos(a) * this.ecart;
+  }
+
+  /** Disperse les objets à ramasser dans les endroits libres du jardin. */
+  semer() {
+    this.objets ??= Object.entries(T.types).flatMap(([type, t]) => Array.from({ length: t.nombre }, () => ({ type })));
+    for (const o of this.objets) this.poser(o);
+  }
+
+  poser(o) {
+    o.attente = 0;
+    for (let essai = 0; essai < 40; essai++) {
+      o.x = (Math.random() * 2 - 1) * (DEMI - 3.5);
+      o.z = (Math.random() * 2 - 1) * (DEMI - 3.5);
+      const libre = Math.hypot(o.x - S.zone.x, o.z - S.zone.z) > 6.5 && Math.hypot(o.x - this.x, o.z - this.z) > this.rayon + 3
+        && this.obstacles.every((b) => Math.hypot(o.x - b.x, o.z - b.z) > b.r + 1.5);
+      if (libre) return;
+    }
+  }
+
+  ramasser(dt) {
+    for (const o of this.objets) {
+      if (o.attente > 0) { o.attente -= dt; if (o.attente <= 0) this.poser(o); continue; }
+      const t = T.types[o.type], dx = o.x - this.x, dz = o.z - this.z, min = this.rayon + t.rayon, d2 = dx * dx + dz * dz;
+      if (d2 >= min * min) continue;
+      if (this.diametre >= t.tailleMin) {
+        this.bonus += t.bonus;
+        o.attente = T.retour;
+        this.ev.ramasse?.(o, t.bonus);
+      } else { // encore trop petite : la boule le pousse de côté
+        const d = Math.sqrt(d2) || 1e-4;
+        o.x = borne(this.x + (dx / d) * min, 1 - DEMI, DEMI - 1);
+        o.z = borne(this.z + (dz / d) * min, 1 - DEMI, DEMI - 1);
+      }
+    }
   }
 
   /** Avance d'un pas. (dirX, dirZ) : direction voulue dans le monde, norme ≤ 1. */
@@ -87,6 +123,7 @@ export class Jeu {
 
     this.grossir(Math.min(Math.hypot(this.dx, this.dz), this.vitesse * dt));
     this.neige.vider(this.x, this.z, this.rayon);
+    this.ramasser(dt);
     this.gererStand();
   }
 
@@ -146,13 +183,14 @@ export class Jeu {
   }
 
   vendre() {
-    const vendue = { x: this.x, z: this.z, diametre: this.diametre, prix: prixBoule(this.diametre) };
+    const vendue = { x: this.x, z: this.z, diametre: this.diametre, prix: prixBoule(this.diametre, this.bonus) };
     vendue.victoire = this.diametre >= victoire.diametre - 1e-6;
     vendue.premiereVictoire = vendue.victoire && !this.fini;
     if (vendue.victoire) this.fini = true;
     this.argent += vendue.prix;
     this.ventes++;
     this.derniereVente = this.temps;
+    this.bonus = 0;
     // Le bonhomme ne bouge pas : la boule neuve apparaît à ses pieds.
     this.diametre = B.diametreDepart;
     this.auMax = false;

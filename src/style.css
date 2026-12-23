@@ -15,12 +15,15 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #hud button { pointer-events: auto; }
 
 #compteurs { position: absolute; left: var(--bord); top: var(--haut); display: grid; gap: 6px; justify-items: start; }
-.etiquette { background: rgb(125 12 20 / .82); padding: 2px 10px 5px; min-width: 112px; }
+.etiquette { background: rgb(125 12 20 / .82); padding: 2px 10px 5px; min-width: 138px; }
 .etiquette span { display: block; font-size: 13px; }
 .etiquette strong { display: block; font-size: 22px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .etiquette.argent strong { color: var(--or); }
 .etiquette.argent.gagne strong { transform-origin: left; animation: gagne .5s; }
 .etiquette small { font-size: 14px; font-weight: 400; }
+.etiquette.boule { position: relative; }
+#bonus { position: absolute; right: 8px; top: 1px; font-size: 14px; font-style: normal; font-weight: 700; color: var(--or); }
+#fin-record { font-size: 15px; font-weight: 400; color: var(--or); }
 .jauge { height: 4px; background: rgb(255 245 222 / .3); margin-top: 4px; }
 .jauge i { display: block; height: 100%; width: 100%; background: var(--or); transform-origin: left; }
 @keyframes gagne { 40% { transform: scale(1.18); } }

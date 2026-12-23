@@ -12,6 +12,9 @@ import { CameraSuiveuse } from './camera.js';
 import { Interface } from './interface.js';
 import { Decor } from './decor.js';
 import { Effets } from './effets.js';
+import { Tresors } from './tresors.js';
+import { Peuple } from './peuple.js';
+import { MESSAGE_STATUE } from './textes.js';
 import { Sons } from './sons.js';
 import { charger, enregistrer } from './sauvegarde.js';
 import { CONFIG } from './config.js';
@@ -32,6 +35,9 @@ const neige = new Neige();
 const decor = new Decor(scene);
 const effets = new Effets(scene, sons);
 const boule = new Boule();
+const tresors = new Tresors(scene);
+const peuple = new Peuple(scene);
+let record = sauvegarde.record;
 const bonhomme = new Bonhomme();
 const camera = new CameraSuiveuse();
 scene.add(neige.sol, boule.mesh, bonhomme.groupe);
@@ -43,13 +49,15 @@ const jeu = new Jeu(neige, decor.obstacles, {
   vente({ x, z, diametre, prix, victoire, premiereVictoire }) {
     v.set(x, diametre / 2, z).project(camera.cam);
     ui.billets({ x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }, prix);
-    effets.fete(x, diametre * 0.6, z, Math.round(40 + diametre * 60));
+    effets.fete(x, diametre * 0.6, z, Math.round(25 + diametre * 24));
+    tresors.vider();
+    peuple.acclamer(victoire ? 25 : 0.6 + diametre * 0.35);
     boule.apparaitre();
     sons.vente(prix, victoire);
     navigator.vibrate?.(victoire ? [60, 60, 60, 60, 200] : 40);
     ui.boutique(jeu.boutique, jeu);
     if (victoire) { effets.artifice(premiereVictoire ? 60 : 7); sons.noel(premiereVictoire); }
-    if (premiereVictoire) { etat = 'fin'; controles.relacher(); ui.fin(jeu); } else ui.vente(prix);
+    if (premiereVictoire) { etat = 'fin'; controles.relacher(); ui.fin(jeu, record); record = record ? Math.min(record, jeu.temps) : jeu.temps; } else ui.vente(prix);
     sauver();
   },
   refus() { ui.refus(); },
@@ -61,6 +69,12 @@ const jeu = new Jeu(neige, decor.obstacles, {
     const sapin = decor.secouer(x, z);
     if (sapin) effets.neigeDuSapin(sapin);
   },
+  ramasse(o, bonus) {
+    tresors.coller(o, boule.mesh);
+    sons.ramasser(o.type, tresors.colles.length);
+    effets.fete(o.x, 0.4, o.z, 10);
+    ui.tresor(o.type, bonus);
+  },
   boutique(ouverte) { ui.boutique(ouverte, jeu); },
   achat(type, ok) {
     if (!ok) return sons.refus();
@@ -69,7 +83,9 @@ const jeu = new Jeu(neige, decor.obstacles, {
     sauver();
   },
 });
+decor.statue(sauvegarde.fini);
 jeu.reinitialiser(sauvegarde);
+decor.fixerHeure(jeu);
 
 const ui = new Interface({
   jouer() { sons.demarrer(); etat = 'jeu'; ui.demarrer(); },
@@ -78,7 +94,9 @@ const ui = new Interface({
   pause() { etat = 'pause'; controles.relacher(); },
   reprendre() { etat = 'jeu'; },
   recommencer() {
+    decor.statue(false);
     jeu.reinitialiser();
+    tresors.vider();
     neige.remplir();
     effets.arreter();
     camera.replacer(jeu.cap, jeu.diametre);
@@ -86,7 +104,7 @@ const ui = new Interface({
     ui.boutique(false, jeu);
     sauver();
   },
-  continuer() { etat = 'jeu'; effets.arreter(); sons.finNoel(); ui.fermerFin(); ui.boutique(jeu.boutique, jeu); },
+  continuer() { etat = 'jeu'; effets.arreter(); sons.finNoel(); ui.fermerFin(); ui.boutique(jeu.boutique, jeu); decor.statue(true); ui.annoncer(MESSAGE_STATUE); },
 });
 if (sauvegarde.temps > 1) document.getElementById('jouer').textContent = 'Reprendre la lutte';
 ui.son(sons.actif);
@@ -100,7 +118,7 @@ addEventListener('keydown', (e) => {
 });
 
 // --- Sauvegarde
-function sauver() { enregistrer({ ...jeu.exporter(), son: sons.actif }); }
+function sauver() { enregistrer({ ...jeu.exporter(), son: sons.actif, record }); }
 let avantSauvegarde = CONFIG.sauvegarde.intervalle;
 document.addEventListener('visibilitychange', () => { if (document.hidden && etat !== 'accueil') sauver(); });
 addEventListener('pagehide', () => { if (etat !== 'accueil') sauver(); });
@@ -153,6 +171,8 @@ rendu.setAnimationLoop((t) => {
   if (etat === 'jeu') { simuler(dt); ajusterFinesse(brut); }
   if (etat === 'fin') { jeu.vitesse = 0; neige.maj(dt); }
   boule.placer(jeu.x, jeu.z, jeu.rayon, dt);
+  tresors.maj(dt, jeu, boule.mesh);
+  peuple.maj(dt, jeu);
   bonhomme.maj(jeu, dt);
   camera.maj(jeu, dt, etat === 'fin');
   decor.maj(dt, jeu, camera.cam, hauteurPixels);
@@ -162,4 +182,4 @@ rendu.setAnimationLoop((t) => {
 });
 
 // Accès pour les tests, retiré du build de production.
-if (import.meta.env.DEV) window.__jeu = { jeu, neige, camera, rendu, decor, effets, sons };
+if (import.meta.env.DEV) window.__jeu = { jeu, neige, camera, rendu, tresors, peuple, decor, effets, sons };

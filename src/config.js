@@ -33,6 +33,16 @@ export const CONFIG = {
     },
   },
 
+  // Objets à ramasser : chacun ajoute un pourcentage au prix de la prochaine vente.
+  tresors: {
+    retour: 40, // secondes avant qu'un objet ramassé réapparaisse ailleurs
+    types: {
+      bonbon: { nombre: 10, tailleMin: 0.3, rayon: 0.2, bonus: 0.05 },
+      cadeau: { nombre: 7, tailleMin: 0.9, rayon: 0.35, bonus: 0.1 },
+      bonhomme: { nombre: 4, tailleMin: 2.2, rayon: 0.5, bonus: 0.2 },
+    },
+  },
+
   joueur: {
     vitesse: 4,
     acceleration: 9, // réactivité de la vitesse
@@ -48,6 +58,8 @@ export const CONFIG = {
   },
 
   maison: { x: -14, z: -23.5 },
+
+  statue: { x: 0, z: 19, rayon: 1.6 }, // offerte après la victoire
 
   depart: { x: 0, z: 5, cap: Math.PI }, // cap π = vers le stand
 

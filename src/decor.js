@@ -8,6 +8,12 @@ const DEMI = CONFIG.jardin.taille / 2;
 const LUMIERES = ['#ff4a3d', '#ffd23f', '#4fd67a', '#4db4ff', '#ff8ae0'];
 const NEIGE = '#eef4ff', BOIS = '#7a4a2b', BOIS_CLAIR = '#a9713f';
 
+const couleurs = (...c) => c.map((x) => new THREE.Color(x));
+const HEURES = {
+  bas: couleurs('#c9a9bf', '#66609f'), milieu: couleurs('#5d6bb0', '#2c3a80'), haut: couleurs('#131a48', '#0a0f30'),
+  ambiance: couleurs('#c3cdff', '#94a8ff'), soleil: couleurs('#ffd9b0', '#c4d0ff'),
+};
+
 // Hasard reproductible : le jardin est le même à chaque visite.
 let graine = 7;
 const alea = (a = 0, b = 1) => { graine = (graine * 16807) % 2147483647; return a + (graine / 2147483647) * (b - a); };
@@ -49,6 +55,7 @@ export class Decor {
       }),
     );
     dome.frustumCulled = false;
+    this.teintesCiel = dome.material.uniforms;
     const pos = [];
     for (let i = 0; i < 350; i++) {
       const a = alea(0, 6.283), y = alea(0.2, 1), r = Math.sqrt(1 - y * y);
@@ -62,13 +69,14 @@ export class Decor {
   }
 
   eclairage() {
-    this.scene.add(new THREE.HemisphereLight('#c3cdff', '#8d86a8', 1.75));
+    this.ambiance = new THREE.HemisphereLight('#c3cdff', '#8d86a8', 1.75);
+    this.scene.add(this.ambiance);
     this.soleil = new THREE.DirectionalLight('#ffd9b0', 2.1);
     this.soleil.castShadow = true;
     this.soleil.shadow.mapSize.set(1024, 1024);
     this.soleil.shadow.normalBias = 0.04;
     this.scene.add(this.soleil, this.soleil.target);
-    const lampe = new THREE.PointLight('#ffb35c', 16, 16, 1.8);
+    const lampe = this.lampe = new THREE.PointLight('#ffb35c', 16, 16, 1.8);
     lampe.position.set(CONFIG.stand.position.x, 2.6, CONFIG.stand.position.z + 1.8);
     this.scene.add(lampe);
   }
@@ -305,6 +313,41 @@ export class Decor {
     this.scene.add(new THREE.Points(g, this.lumieres));
   }
 
+  /** Plus tu t'enrichis, plus la nuit tombe : 0 = crépuscule, 1 = nuit de Noël. */
+  heureVoulue(jeu) { return (jeu.niveaux.force + jeu.niveaux.pelle + jeu.niveaux.bottes) / 15; }
+  fixerHeure(jeu) { this.heure = this.heureVoulue(jeu); this.peindreHeure(); }
+
+  peindreHeure() {
+    const h = this.heure, m = (cible, [a, b]) => cible.lerpColors(a, b, h);
+    m(this.teintesCiel.bas.value, HEURES.bas); m(this.teintesCiel.milieu.value, HEURES.milieu); m(this.teintesCiel.haut.value, HEURES.haut);
+    m(this.scene.fog.color, HEURES.bas); m(this.ambiance.color, HEURES.ambiance); m(this.soleil.color, HEURES.soleil);
+    this.ambiance.intensity = 1.75 - h * 0.6;
+    this.soleil.intensity = 2.1 - h * 0.85;
+    this.lampe.intensity = 16 + h * 14;
+  }
+
+  /** Statue dorée du bonhomme et de NOTRE boule, offerte après la victoire. */
+  statue(visible) {
+    const { x, z, rayon } = CONFIG.statue;
+    if (!this.monument) {
+      const f = new Assemblage(), or = '#e8ac2a', clair = '#ffd35c';
+      f.boite(2.6, 0.5, 2.6, '#8f8aa0', 0, 0.25, 0).boite(2, 1, 2, '#b3161b', 0, 1, 0).boite(2.2, 0.14, 2.2, or, 0, 1.55, 0).boite(2.7, 0.1, 2.7, NEIGE, 0, 0.52, 0);
+      f.sphere(0.72, clair, 0, 2.3, 0.35);
+      f.cylindre(0.13, 0.2, 0.5, or, 0, 2.15, -0.68, [0.3, 0, 0]).sphere(0.17, or, 0, 2.56, -0.56).cylindre(0.03, 0.17, 0.3, clair, 0, 2.8, -0.58, [-0.2, 0, 0]);
+      for (const s of [-1, 1]) f.cylindre(0.045, 0.05, 0.45, or, s * 0.19, 2.35, -0.42, [1.4, 0, 0]).cylindre(0.06, 0.06, 0.35, or, s * 0.09, 1.78, -0.76);
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; f.boite(0.07, 0.42, 0.05, clair, Math.cos(a) * 1.02, 2.3 + Math.sin(a) * 1.02, 0.35, [0, 0, a - Math.PI / 2]); }
+      this.monument = f.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: '#6b4306' }));
+      this.monument.position.set(x, 0, z);
+      this.monument.rotation.y = Math.PI * 0.62;
+      this.scene.add(this.monument);
+      this.socle = { x, z, r: rayon };
+    }
+    this.monument.visible = visible;
+    const i = this.obstacles.indexOf(this.socle);
+    if (visible && i < 0) this.obstacles.push(this.socle);
+    if (!visible && i >= 0) this.obstacles.splice(i, 1);
+  }
+
   /** Secoue le sapin touché et le renvoie, ou null si l'obstacle n'en est pas un. */
   secouer(x, z) {
     const s = this.caches.find((c) => c.sapin && Math.hypot(c.x - x, c.z - z) < c.r + 0.3);
@@ -314,6 +357,8 @@ export class Decor {
 
   maj(dt, jeu, cam, hauteurPixels) {
     this.temps += dt;
+    const ecart = this.heureVoulue(jeu) - this.heure;
+    if (Math.abs(ecart) > 0.001) { this.heure += ecart * Math.min(1, dt * 0.5); this.peindreHeure(); }
     this.voute.position.copy(cam.position);
     this.lumieres.uniforms.temps.value = this.temps;
     this.lumieres.uniforms.hauteur.value = hauteurPixels;

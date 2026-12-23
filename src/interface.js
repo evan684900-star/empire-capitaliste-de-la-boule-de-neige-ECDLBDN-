@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { TYPES, NIVEAU_MAX, tailleMax, croissance, vitesse, coutSuivant } from './economie.js';
-import { BOUTIQUE, MESSAGE_MAX, MESSAGE_REFUS, MESSAGES_VENTE } from './textes.js';
+import { BOUTIQUE, MESSAGE_MAX, MESSAGE_REFUS, MESSAGES_TRESOR, MESSAGES_VENTE } from './textes.js';
 
 const $ = (id) => document.getElementById(id);
 const nb = (v, min = 0, max = min) => v.toLocaleString('fr-FR', { minimumFractionDigits: min, maximumFractionDigits: max });
@@ -27,6 +27,7 @@ export class Interface {
     this.argentAffiche = 0;
     this.derniersTextes = new Map();
     this.dernierMessage = -1;
+    this.vus = new Set();
     this.articles = {};
     for (const type of TYPES) {
       const el = document.createElement('div');
@@ -70,6 +71,8 @@ export class Interface {
     this.texte('argent', euros(Math.round(this.argentAffiche)));
     this.texte('diametre', nb(jeu.diametre, 2));
     this.texte('maximum', `/ ${nb(jeu.max, 0, 1)}\u00a0m`);
+    this.texte('bonus', jeu.bonus > 0 ? `+${nb(jeu.bonus * 100)}\u00a0%` : '');
+    $('bonus').hidden = jeu.bonus <= 0;
     $('jauge').style.transform = `scaleX(${(jeu.diametre / jeu.max).toFixed(3)})`;
 
     const { x, z } = CONFIG.stand.zone;
@@ -148,9 +151,18 @@ export class Interface {
     }
   }
 
-  fin(jeu) {
+  tresor(type, bonus) {
+    if (this.vus.has(type)) return; // une explication par sorte d'objet, puis on se tait
+    this.vus.add(type);
+    this.annoncer(MESSAGES_TRESOR[type], `+${nb(bonus * 100)}\u00a0%`);
+  }
+
+  /** ancien : meilleur temps avant cette partie, 0 s'il n'y en a pas. */
+  fin(jeu, ancien) {
     $('fin').hidden = false;
     $('fin-temps').textContent = duree(jeu.temps);
+    $('fin-record').hidden = !ancien;
+    if (ancien) $('fin-record').textContent = jeu.temps < ancien ? 'Nouveau record !' : `Record : ${duree(ancien)}`;
     $('fin-argent').textContent = euros(jeu.argent);
     $('fin-ventes').textContent = nb(jeu.ventes);
     $('annonces').replaceChildren();

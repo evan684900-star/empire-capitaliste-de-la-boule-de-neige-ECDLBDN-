@@ -100,6 +100,10 @@ export class Sons {
     if (type === 'force') this.varier('effort', 4, { volume: 0.6, dans: 0.15 });
     else this.dire(type === 'pelle' ? 'allez' : 'vite', { dans: 0.15, repos: 1.5 });
   }
+  ramasser(type, rang) {
+    this.jouer('grelot', { volume: 0.4, vitesse: Math.min(1.8, 0.9 + rang * 0.06) }); // de plus en plus aigu
+    if (type === 'bonhomme') { this.varier('choc', 2, { volume: 0.5 }); this.varier('effort', 4, { volume: 0.4, vitesse: 1.35, dans: 0.05 }); }
+  }
   refus() { this.dire('non', { repos: 0.7 }); }
   tropLourd() { this.jouer('effort4', { volume: 0.65 }); }
   choc(diametre) {
