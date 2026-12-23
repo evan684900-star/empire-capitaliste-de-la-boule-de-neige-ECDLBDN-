@@ -19,7 +19,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .etiquette span { display: block; font-size: 14px; }
 .etiquette strong { display: block; font-size: 30px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .etiquette.argent strong { color: var(--or); font-size: 34px; }
-.etiquette.argent.gagne strong { animation: gagne .5s; }
+.etiquette.argent.gagne strong { transform-origin: left; animation: gagne .5s; }
 .etiquette.boule { background: var(--creme); color: var(--encre); border-color: var(--rouge); }
 .etiquette small { font-size: 14px; }
 .jauge { height: 8px; background: #e2cfae; margin: 5px 0 3px; }
