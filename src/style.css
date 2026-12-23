@@ -122,4 +122,12 @@ dialog button { font-size: 18px; padding: 8px 14px; flex: 1 1 auto; }
   #fin .panneau { padding: 8px 30px 12px; } #fin h1 { font-size: 40px; margin: 0; } dl { margin-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
-@media (max-width: 520px) { #fleche { left: calc(50% + 34px); } #fleche.bourse #distance { padding-inline: 4px; font-size: 13px; line-height: 1.25; white-space: normal; width: 66px; } }
+@media (max-width: 520px) {
+  #fleche { left: calc(50% + 34px); }
+  #fleche.bourse #distance { padding-inline: 3px; font-size: 13px; }
+}
+@media (max-width: 380px) {
+  .etiquette { min-width: 142px; }
+  .etiquette svg { display: none; }
+  #fleche { left: calc(50% + 24px); }
+}
