@@ -1,0 +1,27 @@
+# Empire Capitaliste de la Boule de Neige
+
+*Car c'est NOTRE boule de neige.*
+
+Petit jeu 3D de Noël pour le navigateur : pousse NOTRE boule, vends-la au stand, garde TON argent, recommence.
+
+```bash
+npm install
+npm run dev      # développement
+npm run build    # production, dans dist/
+npm run preview  # tester le build
+```
+
+Commandes : ZQSD, WASD ou flèches ; au tactile, glisse le doigt n'importe où. Au stand, clique ou utilise les touches 1, 2, 3 pour acheter.
+
+Sur Vercel, importe le dépôt : Vite est détecté automatiquement (`npm run build`, dossier `dist`).
+
+| Fichier (`src/`) | Rôle |
+| --- | --- |
+| `config.js` | tous les réglages d'équilibrage |
+| `economie.js`, `jeu.js` | prix et règles, simulation sans rendu |
+| `neige.js` | grille de neige, traces et repousse |
+| `decor.js`, `affiches.js`, `effets.js` | jardin, propagande, particules |
+| `interface.js`, `textes.js` | affichage et slogans |
+| `controles.js`, `camera.js`, `sons.js`, `sauvegarde.js` | le reste du Plan |
+
+En ajoutant un obstacle dans `decor.js`, laisse au moins 6 m de passage, sinon les plus grosses boules restent coincées.

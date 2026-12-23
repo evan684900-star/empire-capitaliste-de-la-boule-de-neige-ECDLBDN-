@@ -130,7 +130,7 @@ export class Effets {
         this.prochain = hasard(0.25, 0.65);
         // Devant la caméra, quel que soit l'endroit où l'on a vendu.
         const a = camera.lacet + hasard(-0.55, 0.55), d = hasard(26, 40);
-        this.fusees.push({ x: jeu.x + Math.sin(a) * d, z: jeu.z + Math.cos(a) * d, y: 1, but: hasard(13, 24), couleur: LUMIERES[Math.floor(hasard(0, 6))] });
+        this.fusees.push({ x: jeu.x + Math.sin(a) * d, z: jeu.z + Math.cos(a) * d, y: 1, but: hasard(16, 27), couleur: LUMIERES[Math.floor(hasard(0, 6))] });
         this.sons.fusee();
       }
     }

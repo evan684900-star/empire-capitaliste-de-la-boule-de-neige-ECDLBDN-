@@ -34,6 +34,7 @@ export class Jeu {
     this.dx = this.dz = 0; // déplacement réel du dernier pas
     this.fraicheur = 0;
     this.pret = true; // faux tant qu'on n'est pas ressorti de la zone après une vente
+    this.derniereVente = -Infinity;
     this.boutique = false;
     this.auMax = false;
     this.placerJoueur();
@@ -127,11 +128,11 @@ export class Jeu {
     if (dedans && !this.boutique) { this.boutique = true; this.ev.boutique?.(true); }
     else if (this.boutique && d > S.fermetureBoutique) { this.boutique = false; this.ev.boutique?.(false); }
 
-    if (!dedans) this.pret = true;
-    else if (this.pret) {
+    if (d > S.zone.rayon + this.rayon * 0.6 + 1) this.pret = true; // 1 m de marge
+    if (dedans && this.pret) {
       this.pret = false;
       if (this.diametre >= B.diametreMinVente) this.vendre();
-      else this.ev.refus?.();
+      else if (this.temps - this.derniereVente > 10) this.ev.refus?.(); // laisse lire le message de vente
     }
   }
 
@@ -142,6 +143,7 @@ export class Jeu {
     if (vendue.victoire) this.fini = true;
     this.argent += vendue.prix;
     this.ventes++;
+    this.derniereVente = this.temps;
     // Le bonhomme ne bouge pas : la boule neuve apparaît à ses pieds.
     this.diametre = B.diametreDepart;
     this.auMax = false;

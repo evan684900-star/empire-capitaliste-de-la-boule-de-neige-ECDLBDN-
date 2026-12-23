@@ -27,8 +27,8 @@ export class Decor {
     this.stand();
     this.sapins();
     this.affiches();
-    this.bonhommeDeNeige(-5.6, -12.4);
-    this.cadeaux(4.4, -13.2);
+    this.bonhommeDeNeige(-3.75, -13);
+    this.cadeaux(3.1, -13.3);
     this.allumerGuirlandes();
   }
 
@@ -233,7 +233,7 @@ export class Decor {
   }
 
   affiches() {
-    const poses = [[7.8, -15.5, -0.35], [-9.5, -14.5, 0.5], [28, 4, -Math.PI / 2], [-28, -13, Math.PI / 2], [-2, 28, Math.PI], [20.5, 27.8, Math.PI]];
+    const poses = [[13, -16, -0.5], [-12.6, -13.4, 0.6], [28, 4, -Math.PI / 2], [-28, -13, Math.PI / 2], [-2, 28, Math.PI], [20.5, 27.8, Math.PI]];
     const l = 2.5, h = l * (720 / 512);
     poses.forEach(([x, z, a], i) => {
       const f = new Assemblage();
@@ -311,7 +311,7 @@ export class Decor {
     this.lumieres.uniforms.temps.value = this.temps;
     this.lumieres.uniforms.hauteur.value = hauteurPixels;
     this.anneau.rotation.z = this.temps * 0.4;
-    this.halo.material.uniforms.force.value = 0.4 + 0.12 * Math.sin(this.temps * 3);
+    this.halo.material.uniforms.force.value = 0.24 + 0.08 * Math.sin(this.temps * 3);
 
     // L'ombre suit la boule ; son cadre grandit avec elle.
     const l = 11 + jeu.diametre * 2.5, s = this.soleil, o = s.shadow.camera;

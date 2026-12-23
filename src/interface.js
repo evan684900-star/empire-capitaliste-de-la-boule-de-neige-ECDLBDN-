@@ -90,7 +90,7 @@ export class Interface {
       const n = jeu.niveaux[type], el = this.articles[type], cout = coutSuivant(type, n);
       el.querySelectorAll('.niveaux i').forEach((p, i) => p.classList.toggle('ok', i < n));
       const suite = cout === null ? EFFETS[type](n) : `${EFFETS[type](n)} → ${EFFETS[type](n + 1)}`;
-      el.querySelector('.effet').textContent = `${BOUTIQUE[type].effet} : ${suite}`;
+      el.querySelector('.effet').innerHTML = `<span>${BOUTIQUE[type].effet} : </span>${suite}`;
       const b = el.querySelector('button'), manque = cout === null ? 0 : cout - jeu.argent;
       b.innerHTML = cout === null ? 'Complet' : manque > 0 ? `${euros(cout)}<small>manque ${euros(manque)}</small>` : `${euros(cout)}<small>Acheter</small>`;
       b.setAttribute('aria-disabled', cout === null || manque > 0);
