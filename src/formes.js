@@ -31,6 +31,25 @@ export class Assemblage {
   sphere(rayon, couleur, x, y, z, s, detail = 2) {
     return this.ajouter(new THREE.IcosahedronGeometry(rayon, detail), couleur, { p: [x, y, z], s });
   }
+  /** Étage de sapin : cône dentelé, coloré en dégradé du bord vers la pointe. */
+  jupe(rayon, h, y, bord, pointe, tour, dents = 8) {
+    const n = dents * 2, pos = [], coul = [], cb = new THREE.Color(bord), cp = new THREE.Color(pointe), sombre = cb.clone().multiplyScalar(0.45);
+    const p = (i) => {
+      const a = tour + (i / n) * Math.PI * 2, creux = i % 2, r = rayon * (creux ? 0.76 : 1 + 0.07 * Math.sin(i * 2.7 + tour * 5));
+      return [Math.cos(a) * r, y + (creux ? 0.13 : -0.05) * rayon, Math.sin(a) * r];
+    };
+    for (let i = 0; i < n; i++) {
+      const a = p(i), b = p((i + 1) % n);
+      pos.push(0, y + h, 0, ...b, ...a, 0, y + h * 0.25, 0, ...a, ...b);
+      for (const c of [cp, cb, cb, sombre, sombre, sombre]) coul.push(c.r, c.g, c.b);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    g.setAttribute('color', new THREE.Float32BufferAttribute(coul, 3));
+    this.parties.push(g);
+    return this;
+  }
   geometrie() { return mergeGeometries(this.parties); }
   mesh(materiau = MAT.opaque, ombre = true) {
     const m = new THREE.Mesh(this.geometrie(), materiau);

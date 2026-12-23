@@ -8,6 +8,7 @@ export class CameraSuiveuse {
     this.cam = new THREE.PerspectiveCamera(C.champ, 1, 0.1, 400);
     this.pos = new THREE.Vector3();
     this.secousse = 0;
+    this.envol = 0;
     this.libre = 0; // secondes pendant lesquelles la souris garde la main
     this.calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.regard = new THREE.Vector3();
@@ -28,6 +29,7 @@ export class CameraSuiveuse {
     this.cam.aspect = l / h;
     // Écran vertical : on élargit un peu le champ et on recule.
     this.zoom = l < h ? 1.25 : 1;
+    this.decalage = l > 900 ? -7.5 : 0; // la scène se voit à droite du panneau d'accueil
     this.cam.updateProjectionMatrix();
   }
 
@@ -39,6 +41,18 @@ export class CameraSuiveuse {
   versMonde({ x, y }) {
     const s = Math.sin(this.lacet), c = Math.cos(this.lacet);
     return { x: s * y - c * x, z: c * y + s * x };
+  }
+
+  /** Accueil : léger travelling devant le stand. */
+  presenter(dt) {
+    this.temps = (this.temps ?? 0) + dt;
+    const a = Math.sin(this.temps * 0.14) * 0.42;
+    this.pos.set(Math.sin(a) * 19, 4.4 + Math.sin(this.temps * 0.2) * 0.7, -10 + Math.cos(a) * 19);
+    this.regard.set(this.decalage ?? 0, 2.7, -11);
+    this.cam.position.copy(this.pos);
+    this.cam.lookAt(this.regard);
+    this.saut = false;
+    this.envol = 1;
   }
 
   maj(jeu, dt, fete = false) {
@@ -57,7 +71,8 @@ export class CameraSuiveuse {
     const avance = 2.9 + d * 0.5 + this.fete * 12;
     this.cible.set(jeu.x + s * avance, d * 0.45 + 0.55 + this.fete * 9, jeu.z + c * avance);
 
-    const k = this.saut ? 1 : 1 - Math.exp(-9 * dt);
+    const k = this.saut ? 1 : 1 - Math.exp(-(9 - 7 * this.envol) * dt);
+    this.envol = Math.max(0, this.envol - dt * 0.6); // de l'accueil au jeu, la caméra vole doucement
     this.saut = false;
     this.pos.lerp(this.voulu, k);
     this.regard.lerp(this.cible, k);

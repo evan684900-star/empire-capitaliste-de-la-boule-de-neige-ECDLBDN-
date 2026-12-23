@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { Assemblage, MAT } from './formes.js';
 import { AFFICHES } from './textes.js';
-import { textureAffiche, textureEnseigne } from './affiches.js';
+import { textureAffiche, textureEnseigne, textureHalo } from './affiches.js';
 
 const DEMI = CONFIG.jardin.taille / 2;
 const LUMIERES = ['#ff4a3d', '#ffd23f', '#4fd67a', '#4db4ff', '#ff8ae0'];
@@ -10,8 +10,8 @@ const NEIGE = '#eef4ff', BOIS = '#7a4a2b', BOIS_CLAIR = '#a9713f';
 
 const couleurs = (...c) => c.map((x) => new THREE.Color(x));
 const HEURES = {
-  bas: couleurs('#c9a9bf', '#66609f'), milieu: couleurs('#5d6bb0', '#2c3a80'), haut: couleurs('#131a48', '#0a0f30'),
-  ambiance: couleurs('#c3cdff', '#94a8ff'), soleil: couleurs('#ffd9b0', '#c4d0ff'),
+  bas: couleurs('#e0a9ad', '#5d5f9f'), milieu: couleurs('#6a6fb8', '#26357c'), haut: couleurs('#1a2260', '#090e2e'),
+  ambiance: couleurs('#a9baff', '#8ca2ff'), soleil: couleurs('#ffb98a', '#b9c8ff'),
 };
 
 // Hasard reproductible : le jardin est le même à chaque visite.
@@ -24,10 +24,12 @@ export class Decor {
     this.obstacles = []; // cercles { x, z, r }
     this.caches = []; // objets qui deviennent fantômes devant la caméra
     this.ampoules = [];
+    this.lueurs = []; // [x, z, demi-largeur, demi-profondeur]
     this.temps = 0;
 
     this.ciel();
     this.eclairage();
+    this.montagnes();
     this.cloture();
     this.maison(CONFIG.maison.x, CONFIG.maison.z);
     this.stand();
@@ -36,11 +38,12 @@ export class Decor {
     this.bonhommeDeNeige(-3.75, -13);
     this.cadeaux(3.1, -13.3);
     this.allumerGuirlandes();
+    this.allumerFlaques();
   }
 
   ciel() {
     const horizon = '#c9a9bf';
-    this.scene.fog = new THREE.Fog(horizon, 45, 150);
+    this.scene.fog = new THREE.Fog(horizon, 40, 235);
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(300, 24, 16),
       new THREE.ShaderMaterial({
@@ -59,6 +62,12 @@ export class Decor {
           }
           void main() { vec3 n = normalize(d); float h = n.y;
             gl_FragColor = vec4(mix(mix(bas, milieu, smoothstep(0., .2, h)), haut, smoothstep(.12, .6, h)) + aurore(n) * nuit * .6, 1.);
+            // Lueur du couchant, puis lune et son halo
+            gl_FragColor.rgb += vec3(1., .42, .16) * pow(max(0., dot(n, normalize(vec3(.55, .02, -.83)))), 7.) * .5 * (1. - nuit) * smoothstep(.45, .0, abs(h));
+            float lune = dot(n, normalize(vec3(-.42, .2, -.88)));
+            float cratere = .82 + .18 * sin(n.x * 160.) * sin(n.y * 190.);
+            gl_FragColor.rgb += vec3(1.5, 1.42, 1.25) * smoothstep(.9988, .99905, lune) * cratere * (.55 + .7 * nuit) + vec3(.45, .5, .75) * pow(max(0., lune), 160.) * (.25 + .5 * nuit);
+            #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`,
       }),
@@ -78,11 +87,12 @@ export class Decor {
   }
 
   eclairage() {
-    this.ambiance = new THREE.HemisphereLight('#c3cdff', '#8d86a8', 1.75);
+    this.ambiance = new THREE.HemisphereLight('#a9baff', '#9a87b8', 1.5);
     this.scene.add(this.ambiance);
-    this.soleil = new THREE.DirectionalLight('#ffd9b0', 2.1);
+    this.soleil = new THREE.DirectionalLight('#ffb98a', 3);
     this.soleil.castShadow = true;
-    this.soleil.shadow.mapSize.set(1024, 1024);
+    this.soleil.shadow.mapSize.set(2048, 2048);
+    this.soleil.shadow.radius = 3;
     this.soleil.shadow.normalBias = 0.04;
     this.scene.add(this.soleil, this.soleil.target);
     const lampe = this.lampe = new THREE.PointLight('#ffb35c', 16, 16, 1.8);
@@ -100,7 +110,7 @@ export class Decor {
   }
 
   cloture() {
-    const f = new Assemblage(), n = 20, pas = (DEMI * 2) / n, bord = DEMI + 0.25;
+    const f = new Assemblage(), verres = new Assemblage(), n = 20, pas = (DEMI * 2) / n, bord = DEMI + 0.25;
     for (let cote = 0; cote < 4; cote++) {
       const a = (cote * Math.PI) / 2, s = Math.sin(a), c = Math.cos(a);
       const w = (u, v) => [u * c + v * s, -u * s + v * c];
@@ -118,18 +128,58 @@ export class Decor {
         f.boite(0.18, 1.6, 0.18, BOIS, x, 0.8, z, [0, a, 0]);
         f.sphere(0.17, NEIGE, x, 1.62, z, [1, 0.6, 1], 1);
         this.guirlande([x, 1.55, z], [x2, 1.55, z2], 0.3);
+        if (i % 5 === 2) this.lanterne(f, verres, x, z, a);
       }
     }
-    this.scene.add(f.mesh());
+    this.scene.add(f.mesh(), verres.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.4, 2, 1.7) }), false));
+  }
+
+  lanterne(f, verres, x, z, a) {
+    f.boite(0.3, 0.06, 0.3, '#2b2436', x, 1.74, z, [0, a, 0]).cylindre(0.03, 0.24, 0.16, '#2b2436', x, 2.2, z, [0, a + Math.PI / 4, 0], 4);
+    for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) f.boite(0.03, 0.36, 0.03, '#2b2436', x + u * 0.11, 1.94, z + v * 0.11);
+    verres.boite(0.17, 0.3, 0.17, '#ffb648', x, 1.92, z, [0, a, 0]);
+    this.lueurs.push([x - Math.sin(a) * 1.1, z - Math.cos(a) * 1.1, 3.4, 3.4]);
+  }
+
+  /** Flaques de lumière chaude sur la neige, sous les lanternes et les fenêtres. */
+  allumerFlaques() {
+    const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    const m = new THREE.MeshBasicMaterial({ map: textureHalo(), color: '#ffa22e', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.flaques = new THREE.InstancedMesh(g, m, this.lueurs.length);
+    const o = new THREE.Object3D();
+    this.lueurs.forEach(([x, z, l, p], i) => { o.position.set(x, 0.035, z); o.scale.set(l, 1, p); o.updateMatrix(); this.flaques.setMatrixAt(i, o.matrix); });
+    this.flaques.frustumCulled = false;
+    this.scene.add(this.flaques);
+  }
+
+  /** Chaîne de montagnes tout autour, adoucie par la brume. */
+  montagnes() {
+    const f = new Assemblage();
+    for (let i = 0; i < 34; i++) {
+      const a = (i / 34) * Math.PI * 2 + alea(-0.06, 0.06), d = i % 2 ? alea(118, 130) : alea(140, 158);
+      const h = alea(17, 30) * (i % 2 ? 0.75 : 1.35), r = h * alea(1.05, 1.4), x = Math.cos(a) * d, z = Math.sin(a) * d, tour = alea(0, 3);
+      const pierre = new THREE.CylinderGeometry(0, r, h, 7, 3), p = pierre.attributes.position;
+      for (let k = 0; k < p.count; k++) { // sommets bousculés, de façon identique pour les points confondus
+        const s = Math.sin(p.getX(k).toFixed(2) * 12.9 + p.getY(k).toFixed(2) * 78.2 + p.getZ(k).toFixed(2) * 37.7 + i) * r * 0.09;
+        p.setX(k, p.getX(k) + s); p.setZ(k, p.getZ(k) - s);
+      }
+      f.ajouter(pierre, i % 3 ? '#6d78b4' : '#7c80b8', { p: [x, h / 2 - 2, z], r: [0, tour, 0] });
+      f.jupe(r * 0.5, h * 0.5, 0, '#e8eeff', '#ffffff', tour, 6);
+      f.parties.at(-1).translate(x, h * 0.5 - 1.2, z);
+    }
+    const m = f.mesh(MAT.opaque, false);
+    m.receiveShadow = false;
+    this.scene.add(m);
   }
 
   sapin(x, z, e, { decore = false, ombre = true } = {}) {
-    const f = new Assemblage(), vert = ['#1f5a3c', '#276847', '#1b4f3b'][Math.floor(alea(0, 3))];
+    const f = new Assemblage(), vert = [['#2f7a4a', '#123f2c'], ['#38855a', '#17493a'], ['#2a6b50', '#0f3a30']][Math.floor(alea(0, 3))];
     f.cylindre(0.16, 0.22, 0.9, BOIS, 0, 0.45, 0, undefined, 7);
-    for (let i = 0; i < 4; i++) {
-      const r = 1.35 - i * 0.3, y = 1.15 + i * 0.72, tour = alea(0, 3);
-      f.cylindre(0, r, 1.25, vert, 0, y, 0, [0, tour, 0], 9);
-      f.cylindre(0, r * 0.62, 0.8, NEIGE, 0, y + 0.255, 0, [0, tour, 0], 9);
+    for (let i = 0; i < 5; i++) {
+      const r = 1.45 - i * 0.24, h = 1.3 - i * 0.08, y = 0.6 + i * 0.62, tour = alea(0, 3), dents = 9 - i;
+      f.jupe(r, h, y, vert[0], vert[1], tour, dents);
+      const k = alea(0.62, 0.8); // la neige couvre plus ou moins chaque étage
+      f.jupe(r * k, h * k, y + h * (1 - k) + 0.05, '#dfe9ff', '#ffffff', tour, dents);
     }
     const m = f.mesh(MAT.opaque, ombre);
     m.position.set(x, 0, z);
@@ -141,7 +191,7 @@ export class Decor {
       const t = i / 26, a = t * 25, r = (1.32 - t * 1.12) * e;
       this.ampoules.push([x + Math.cos(a) * r, (0.75 + t * 2.75) * e, z + Math.sin(a) * r]);
     }
-    const etoile = new THREE.Mesh(new THREE.OctahedronGeometry(0.24 * e), new THREE.MeshBasicMaterial({ color: '#ffd84d' }));
+    const etoile = new THREE.Mesh(new THREE.OctahedronGeometry(0.24 * e), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd23a').multiplyScalar(2.2) }));
     etoile.position.set(x, 4.05 * e, z);
     this.scene.add(etoile);
   }
@@ -190,9 +240,10 @@ export class Decor {
       f.boite(2, 0.16, 0.4, NEIGE, fx, 1.08, 3.12);
     }
     const mur = f.mesh();
+    for (const fx of [-3.1, 3.1]) this.lueurs.push([x + fx, z + 5.2, 2.4, 3.4]);
     const vitres = new Assemblage();
     for (const fx of [-3.1, 3.1]) for (const a of [-0.4, 0.4]) for (const b of [-0.36, 0.36]) vitres.boite(0.7, 0.62, 0.05, '#ffd071', fx + a, 1.95 + b, 3.1);
-    const v = vitres.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), false);
+    const v = vitres.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.9, 1.7, 1.5) }), false);
     mur.position.set(x, 0, z); v.position.copy(mur.position);
     this.scene.add(mur, v);
     this.caches.push({ mesh: mur, x, z, r: 5.6, h: 6.5 });
@@ -315,7 +366,8 @@ export class Decor {
       fragmentShader: `varying vec3 c; varying float f;
         void main() { float d = length(gl_PointCoord - .5) * 2.; float coeur = smoothstep(.34, .24, d);
           float a = coeur + pow(max(0., 1. - d), 2.) * .75 * f; if (a < .01) discard;
-          gl_FragColor = vec4(mix(c, vec3(1.), coeur * f * .55), a);
+          gl_FragColor = vec4(mix(c, vec3(1.), coeur * f * .3) * (1. + coeur * f * 2.2), a);
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     });
@@ -331,8 +383,9 @@ export class Decor {
     m(this.teintesCiel.bas.value, HEURES.bas); m(this.teintesCiel.milieu.value, HEURES.milieu); m(this.teintesCiel.haut.value, HEURES.haut);
     m(this.scene.fog.color, HEURES.bas); m(this.ambiance.color, HEURES.ambiance); m(this.soleil.color, HEURES.soleil);
     this.teintesCiel.nuit.value = Math.max(0, h * 1.6 - 0.6);
-    this.ambiance.intensity = 1.75 - h * 0.6;
-    this.soleil.intensity = 2.1 - h * 0.85;
+    this.ambiance.intensity = 1.5 - h * 0.35;
+    this.soleil.intensity = 3 - h * 1.5;
+    this.flaques.material.opacity = 0.3 + h * 0.4;
     this.lampe.intensity = 16 + h * 14;
   }
 
@@ -379,7 +432,7 @@ export class Decor {
     // L'ombre suit la boule ; son cadre grandit avec elle.
     const l = 11 + jeu.diametre * 2.5, s = this.soleil, o = s.shadow.camera;
     s.target.position.set(jeu.x, 0, jeu.z);
-    s.position.set(jeu.x + 22, 26, jeu.z + 16);
+    s.position.set(jeu.x + 31, 21, jeu.z + 9); // lumière rasante : longues ombres
     if (Math.abs(o.right - l) > 0.5) {
       o.left = o.bottom = -l; o.right = o.top = l; o.near = 1; o.far = 80;
       o.updateProjectionMatrix();

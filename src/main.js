@@ -17,6 +17,7 @@ import { Peuple } from './peuple.js';
 import { Rival } from './rival.js';
 import { Decrets } from './decrets.js';
 import { MESSAGE_STATUE, RIVAL, DECRETS } from './textes.js';
+import { Image } from './image.js';
 import { Sons } from './sons.js';
 import { charger, enregistrer } from './sauvegarde.js';
 import { CONFIG } from './config.js';
@@ -27,10 +28,6 @@ await Promise.race([document.fonts.load('700 40px Oswald', 'É'), new Promise((r
 
 const sauvegarde = charger();
 const toile = document.getElementById('scene');
-const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'high-performance' });
-rendu.shadowMap.enabled = true;
-rendu.shadowMap.type = THREE.PCFShadowMap;
-
 const scene = new THREE.Scene();
 const sons = new Sons(sauvegarde.son);
 const neige = new Neige();
@@ -42,6 +39,7 @@ const peuple = new Peuple(scene);
 let record = sauvegarde.record;
 const bonhomme = new Bonhomme();
 const camera = new CameraSuiveuse();
+const image = new Image(toile, scene, camera.cam);
 scene.add(neige.sol, boule.mesh, bonhomme.groupe);
 
 let etat = 'accueil'; // accueil | jeu | pause | fin
@@ -153,26 +151,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && eta
 addEventListener('pagehide', () => { if (etat !== 'accueil') sauver(); });
 
 // --- Taille et finesse d'image
-let finesse = Math.min(devicePixelRatio, 2), hauteurPixels = 600;
+let hauteurPixels = 600;
 function redimensionner() {
-  rendu.setPixelRatio(finesse);
-  rendu.setSize(innerWidth, innerHeight, false);
+  image.redimensionner(innerWidth, innerHeight);
   camera.redimensionner(innerWidth, innerHeight);
-  // Convertit une taille en mètres en pixels à 1 m de distance.
-  hauteurPixels = (innerHeight * finesse) / (2 * Math.tan(THREE.MathUtils.degToRad(CONFIG.camera.champ / 2)));
+  mesurer();
 }
+// Convertit une taille en mètres en pixels à 1 m de distance.
+function mesurer() { hauteurPixels = (innerHeight * image.finesse) / (2 * Math.tan(THREE.MathUtils.degToRad(CONFIG.camera.champ / 2))); }
 addEventListener('resize', redimensionner);
 redimensionner();
-
-// Si la machine peine à tenir la cadence, on baisse la finesse plutôt que les images par seconde.
-let mesure = 0, images = 0;
-function ajusterFinesse(dt) {
-  if (dt > 0.2) { mesure = images = 0; return; } // onglet en veille
-  mesure += dt; images++;
-  if (mesure < 2.5) return;
-  if (images / mesure < 50 && finesse > 0.75) { finesse = Math.max(0.75, finesse * 0.8); redimensionner(); }
-  mesure = images = 0;
-}
 
 // --- Boucle
 function simuler(dt) {
@@ -197,11 +185,11 @@ function simuler(dt) {
 }
 
 let avant = performance.now();
-rendu.setAnimationLoop((t) => {
+image.rendu.setAnimationLoop((t) => {
   const brut = Math.max(0, (t - avant) / 1000);
   avant = t;
   const dt = Math.min(0.1, brut);
-  if (etat === 'jeu') { simuler(dt); ajusterFinesse(brut); }
+  if (etat === 'jeu') { simuler(dt); if (image.surveiller(brut)) mesurer(); }
   if (etat === 'fin') { jeu.vitesse = 0; neige.maj(dt); }
   boule.placer(jeu.x, jeu.z, jeu.rayon, dt);
   bouleRivale.mesh.visible = rival.etat === 'roule';
@@ -210,12 +198,12 @@ rendu.setAnimationLoop((t) => {
   tresors.maj(dt, jeu, boule.mesh);
   peuple.maj(dt, jeu);
   bonhomme.maj(jeu, dt);
-  camera.maj(jeu, dt, etat === 'fin');
+  if (etat === 'accueil') camera.presenter(dt); else camera.maj(jeu, dt, etat === 'fin');
   decor.maj(dt, jeu, camera.cam, hauteurPixels);
   effets.maj(dt, jeu, camera, hauteurPixels, decrets.actuel === 'tempete');
   ui.maj(jeu, camera.lacet, dt, decrets.actuel === 'bourse' ? decrets.reste : 0);
-  rendu.render(scene, camera.cam);
+  image.dessiner();
 });
 
 // Accès pour les tests, retiré du build de production.
-if (import.meta.env.DEV) window.__jeu = { jeu, neige, camera, rendu, tresors, peuple, rival, decrets, decor, effets, sons };
+if (import.meta.env.DEV) window.__jeu = { jeu, neige, camera, image, rendu: image.rendu, tresors, peuple, rival, decrets, decor, effets, sons };

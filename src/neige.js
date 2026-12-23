@@ -111,12 +111,24 @@ export class Neige {
           float blanc = smoothstep(.06, .94, couche + (fin - .5) * .5 * (1. - couche));
           vec3 herbe = mix(vec3(.075, .16, .05), vec3(.2, .33, .09), bruit(vSol * vec2(26., 19.)));
           herbe = mix(herbe, vec3(.24, .2, .1), gros * .35);
-          vec3 poudre = mix(vec3(.74, .83, .96), vec3(.95, .97, 1.), .35 + .45 * gros + .2 * fin);
+          vec3 poudre = mix(vec3(.72, .81, .97), vec3(.96, .97, 1.), .35 + .45 * gros + .2 * fin);
+          // Neige alentour : ombre au pied des talus, liseré clair sur leur crête.
+          float autour = (neigeEn(vSol + vec2(.38, 0.)) + neigeEn(vSol - vec2(.38, 0.)) + neigeEn(vSol + vec2(0., .38)) + neigeEn(vSol - vec2(0., .38))) * .25;
+          herbe *= 1. - .6 * autour;
+          poudre = mix(poudre, vec3(.6, .72, .95), clamp(1. - couche, 0., 1.) * .5) + (1. - autour) * .07;
           diffuseColor.rgb = mix(herbe, poudre, blanc);`)
+        .replace('#include <opaque_fragment>', `
+          // Paillettes : quelques grains s'allument selon l'angle de vue.
+          vec2 grain = floor(vSol * 17.);
+          float tirage = hasard(grain * .37 + 3.1);
+          float eclat = pow(max(0., sin(tirage * 900. + dot(cameraPosition, vec3(2.1, 1.3, 1.7)))), 24.);
+          float rond = smoothstep(.45, .1, length(fract(vSol * 17.) - .5));
+          outgoingLight += vec3(1., .96, .88) * step(.965, tirage) * eclat * rond * blanc * 2.4 * smoothstep(26., 5., length(vViewPosition));
+          #include <opaque_fragment>`)
         .replace('#include <normal_fragment_maps>', `
           float e = ${(CASE * 0.8).toFixed(4)};
           vec2 pente = vec2(neigeEn(vSol + vec2(e, 0.)) - neigeEn(vSol - vec2(e, 0.)), neigeEn(vSol + vec2(0., e)) - neigeEn(vSol - vec2(0., e)));
-          vec2 dune = vec2(bruit(vSol * .8 + 7.) - .5, bruit(vSol * .8 + 31.) - .5) * .28;
+          vec2 dune = vec2(bruit(vSol * .8 + 7.) - .5, bruit(vSol * .8 + 31.) - .5) * .42;
           normal = normalize((viewMatrix * vec4(normalize(vec3(-pente.x * .9 + dune.x, 1., -pente.y * .9 + dune.y)), 0.)).xyz);`);
     };
     const sol = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), mat);

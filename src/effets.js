@@ -26,7 +26,8 @@ class Particules {
       fragmentShader: `varying vec4 c; varying float id; uniform sampler2D halo;
         void main() { ${carre
           ? 'vec2 q = gl_PointCoord - .5; float s = sin(id), k = cos(id); q = mat2(k, -s, s, k) * q; if (abs(q.x) > .34 || abs(q.y) > .34 * abs(cos(id * .7))) discard; gl_FragColor = c;'
-          : 'gl_FragColor = vec4(c.rgb, c.a * texture2D(halo, gl_PointCoord).a);'}
+          : `gl_FragColor = vec4(c.rgb * ${additif ? '2.2' : '1.'}, c.a * texture2D(halo, gl_PointCoord).a);`}
+          #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     });

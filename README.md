@@ -22,6 +22,7 @@ Sur Vercel, importe le dépôt : Vite est détecté automatiquement (`npm run bu
 | `neige.js` | grille de neige, traces et repousse |
 | `decor.js`, `affiches.js`, `effets.js` | jardin, propagande, particules |
 | `interface.js`, `textes.js` | affichage et slogans |
+| `image.js` | rendu final, éclat des lumières, qualité adaptative |
 | `rival.js`, `decrets.js` | le concurrent, les événements surprise |
 | `tresors.js`, `peuple.js` | objets à ramasser, spectateurs |
 | `sons.js`, `sons/` | enregistrements en domaine public ([crédits](src/sons/CREDITS.md)) |

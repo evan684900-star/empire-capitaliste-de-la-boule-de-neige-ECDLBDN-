@@ -15,43 +15,44 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #hud button { pointer-events: auto; }
 
 #compteurs { position: absolute; left: var(--bord); top: var(--haut); display: grid; gap: 6px; justify-items: start; }
-.etiquette { background: rgb(125 12 20 / .82); padding: 2px 10px 5px; min-width: 138px; }
+.etiquette { background: linear-gradient(rgb(168 20 30 / .9), rgb(112 9 18 / .9)); border: 1px solid rgb(245 191 61 / .65); border-radius: 7px; padding: 3px 10px 6px; min-width: 166px; box-shadow: 0 3px 10px rgb(20 10 50 / .28); }
+.etiquette svg { width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px; }
 .etiquette span { display: block; font-size: 13px; }
 .etiquette strong { display: block; font-size: 22px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .etiquette.argent strong { color: var(--or); }
 .etiquette.argent.gagne strong { transform-origin: left; animation: gagne .5s; }
 .etiquette small { font-size: 14px; font-weight: 400; }
 .etiquette.boule { position: relative; }
-#bonus { position: absolute; right: 8px; top: 1px; font-size: 14px; font-style: normal; font-weight: 700; color: var(--or); }
+#bonus { position: absolute; right: 9px; top: 3px; font-size: 14px; font-style: normal; font-weight: 700; color: var(--or); }
 #fin-record { font-size: 15px; font-weight: 400; color: var(--or); }
-.jauge { height: 4px; background: rgb(255 245 222 / .3); margin-top: 4px; }
+.jauge { height: 5px; border-radius: 3px; overflow: hidden; background: rgb(40 0 10 / .5); margin-top: 4px; }
 .jauge i { display: block; height: 100%; width: 100%; background: var(--or); transform-origin: left; }
 @keyframes gagne { 40% { transform: scale(1.18); } }
 
 #fleche { position: absolute; top: var(--haut); left: 50%; transform: translateX(-50%); text-align: center; font-size: 14px; font-weight: 500; transition: opacity .3s; }
-#distance { background: rgb(43 16 19 / .82); padding: 1px 10px 3px; white-space: nowrap; }
+#distance { border-radius: 5px; background: rgb(43 16 19 / .82); padding: 1px 10px 3px; white-space: nowrap; }
 #fleche svg { display: block; width: 32px; height: 32px; margin: 0 auto 2px; fill: var(--or); stroke: var(--rouge-fonce); stroke-width: 2.5; stroke-linejoin: round; }
 
 #fleche.bourse svg { animation: bond .5s infinite alternate ease-out; }
 #fleche.bourse #distance { background: var(--or); color: var(--encre); font-weight: 700; font-variant-numeric: tabular-nums; }
 #boutons { position: absolute; right: max(14px, env(safe-area-inset-right)); top: var(--haut); display: flex; gap: 8px; }
-#boutons button { width: 44px; height: 44px; background: rgb(125 12 20 / .82); border: 0; font-size: 22px; line-height: 1; display: grid; place-items: center; padding: 0; }
+#boutons button { width: 44px; height: 44px; background: linear-gradient(rgb(168 20 30 / .9), rgb(112 9 18 / .9)); border: 1px solid rgb(245 191 61 / .65); border-radius: 7px; box-shadow: 0 3px 10px rgb(20 10 50 / .28); font-size: 22px; line-height: 1; display: grid; place-items: center; padding: 0; }
 #boutons button:hover { background: var(--rouge-fonce); }
 #boutons svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
-#alerte { position: absolute; bottom: max(8%, 26px); left: 50%; transform: translateX(-50%); background: var(--or); color: var(--encre); font-weight: 700; font-size: 18px; padding: 3px 12px 5px; white-space: nowrap; animation: pulse 1s infinite alternate; }
+#alerte { border-radius: 7px; box-shadow: 0 3px 12px rgb(20 10 50 / .3); position: absolute; bottom: max(8%, 26px); left: 50%; transform: translateX(-50%); background: var(--or); color: var(--encre); font-weight: 700; font-size: 18px; padding: 3px 12px 5px; white-space: nowrap; animation: pulse 1s infinite alternate; }
 @keyframes bond { to { scale: 1.25; } }
 @keyframes pulse { to { background: #ffdf8a; } }
 
 #alerte:not([hidden]) + #annonces { bottom: calc(max(8%, 26px) + 48px); }
 #annonces { position: absolute; left: 50%; bottom: max(8%, 26px); transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); text-align: center; }
-#annonces p { display: inline-block; background: rgb(125 12 20 / .82); padding: 4px 14px 6px; font-size: 16px; line-height: 1.3; text-wrap: balance; animation: entree .3s ease-out; transition: opacity .4s; }
+#annonces p { display: inline-block; border-radius: 7px; border: 1px solid rgb(245 191 61 / .65); box-shadow: 0 3px 12px rgb(20 10 50 / .3); background: linear-gradient(rgb(168 20 30 / .93), rgb(112 9 18 / .93)); padding: 4px 14px 6px; font-size: 16px; line-height: 1.3; text-wrap: balance; animation: entree .3s ease-out; transition: opacity .4s; }
 #annonces b { color: var(--or); font-size: 20px; margin-right: 10px; }
 @keyframes entree { from { transform: translateY(24px); opacity: 0; } }
 
 .billet { position: fixed; left: 0; top: 0; pointer-events: none; font-weight: 700; font-size: 20px; background: #2f7d4b; color: #eaffd8; border: 2px solid #bfe6a8; padding: 0 9px; will-change: transform; z-index: 5; }
 
-#boutique { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(var(--haut) + 56px); width: 232px; background: var(--creme); color: var(--encre); animation: tiroir .25s ease-out; pointer-events: auto; }
+#boutique { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(var(--haut) + 56px); width: 232px; background: var(--creme); color: var(--encre); border-radius: 9px; overflow: hidden; box-shadow: 0 6px 22px rgb(20 10 50 / .35); animation: tiroir .25s ease-out; pointer-events: auto; }
 @keyframes tiroir { from { transform: translateX(40px); opacity: 0; } }
 #boutique h2 { background: var(--rouge); color: var(--or); font-size: 16px; padding: 2px 10px 4px; }
 .article { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: center; padding: 5px 6px 5px 10px; }
@@ -61,7 +62,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .niveaux { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: 2px; }
 .niveaux i { width: 7px; height: 7px; border: 1px solid var(--rouge); }
 .niveaux i.ok { background: var(--rouge); }
-.article button { grid-column: 2; grid-row: 1 / span 2; min-width: 78px; min-height: 44px; background: var(--rouge); color: #fff; border: 0; border-bottom: 3px solid var(--rouge-fonce); font-size: 17px; font-weight: 700; padding: 4px 8px; line-height: 1.15; }
+.article button { grid-column: 2; grid-row: 1 / span 2; border-radius: 6px; min-width: 78px; min-height: 44px; background: var(--rouge); color: #fff; border: 0; border-bottom: 3px solid var(--rouge-fonce); font-size: 17px; font-weight: 700; padding: 4px 8px; line-height: 1.15; }
 .article button:hover:not([aria-disabled=true]) { background: #cf2027; }
 .article button[aria-disabled=true] { background: #dccbaa; border-color: #c3ae86; color: #5c4530; cursor: default; }
 .article.achete { animation: achete .5s; }
@@ -69,12 +70,14 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 .ecran { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; z-index: 10; overflow: auto; }
 .panneau { text-align: center; }
-#accueil .panneau { background: var(--rouge); border: 4px solid var(--or); outline: 8px solid var(--rouge); padding: 30px clamp(20px, 6vw, 60px) 28px; max-width: 640px; }
-.ecran h1 { font-weight: 700; font-size: clamp(42px, 10vw, 74px); line-height: 1.02; text-wrap: balance; }
+#accueil .panneau { background: repeating-conic-gradient(from 4deg at 50% 30%, #a81219 0 10deg, #bb1d20 10deg 20deg); border: 4px solid var(--or); outline: 8px solid #a81219; padding: 18px clamp(20px, 5vw, 48px) 26px; max-width: 520px; box-shadow: 0 18px 60px rgb(15 8 50 / .55); }
+@media (min-width: 900px) { #accueil { justify-items: start; padding-left: 7vw; } }
+.embleme { display: block; width: 150px; margin: 0 auto 8px; }
+.ecran h1 { font-weight: 700; font-size: clamp(40px, 9vw, 66px); line-height: 1.02; text-wrap: balance; }
 #accueil h1 small { display: block; font-size: .5em; font-weight: 500; line-height: 1.15; color: var(--or); }
 #accueil h1 small + small { font-size: .3em; }
 .devise { font-size: clamp(19px, 4vw, 26px); margin: 12px 0 24px; }
-.principal { background: var(--or) !important; color: var(--encre) !important; border: 0; border-bottom: 5px solid #b67d10; font-size: 24px; font-weight: 700; padding: 10px 28px 12px; }
+.principal { background: var(--or) !important; color: var(--encre) !important; border: 0; border-bottom: 5px solid #b67d10; border-radius: 6px; font-size: 24px; font-weight: 700; padding: 10px 28px 12px; }
 .principal:hover { background: #ffd263 !important; }
 .principal:active { transform: translateY(2px); }
 .aide { text-wrap: balance; margin-top: 20px; font-size: 16px; line-height: 1.9; }
@@ -84,7 +87,7 @@ kbd { font: inherit; font-weight: 500; border: 1px solid var(--or); padding: 1px
 
 #fin { align-items: end; padding-bottom: max(4vh, env(safe-area-inset-bottom)); animation: fondu 1.2s 1.2s both; }
 @keyframes fondu { from { opacity: 0; } }
-#fin .panneau { background: rgb(125 12 20 / .9); border: 3px solid var(--or); padding: 20px clamp(18px, 5vw, 54px) 24px; }
+#fin .panneau { background: linear-gradient(rgb(160 18 28 / .92), rgb(96 7 16 / .94)); border: 3px solid var(--or); box-shadow: 0 18px 60px rgb(10 5 40 / .6); padding: 20px clamp(18px, 5vw, 54px) 24px; }
 #fin h1 { color: var(--or); font-size: clamp(44px, 9vw, 76px); margin: 4px 0 12px; }
 .bilan { font-size: clamp(20px, 3.4vw, 28px); font-weight: 500; line-height: 1.3; }
 dl { display: flex; justify-content: center; gap: 10px 32px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -114,7 +117,9 @@ dialog button { font-size: 18px; padding: 8px 14px; flex: 1 1 auto; }
 }
 @media (max-width: 640px) { dl { gap: 10px 20px; } dd { font-size: 20px; } #fin .panneau { padding-inline: 12px; } }
 @media (max-height: 480px) {
+  .embleme { display: none; }
   #accueil .panneau { padding: 12px 40px; } .ecran h1 { font-size: 48px; } .devise { margin: 6px 0 12px; } .aide { margin-top: 8px; }
   #fin .panneau { padding: 8px 30px 12px; } #fin h1 { font-size: 40px; margin: 0; } dl { margin-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
+@media (max-width: 520px) { #fleche { left: calc(50% + 34px); } #fleche.bourse #distance { padding-inline: 4px; font-size: 13px; line-height: 1.25; white-space: normal; width: 66px; } }
