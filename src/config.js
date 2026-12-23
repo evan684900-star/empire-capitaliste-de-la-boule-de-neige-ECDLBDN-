@@ -43,6 +43,26 @@ export const CONFIG = {
     },
   },
 
+  // Le concurrent : on absorbe sa boule si la nôtre est plus grosse.
+  rival: {
+    arrivee: 20, // secondes de jeu après l'achat du premier niveau de Force
+    retour: 30,
+    vitesse: 2.6,
+    vitesseFuite: 6.5,
+    croissance: 0.07,
+    tailleRelative: 0.6, // sa taille max, par rapport à la nôtre
+    tailleMax: 2.6,
+    bonus: 0.3,
+  },
+
+  // Décrets surprise, bourse et tempête en alternance.
+  decrets: {
+    premier: 50,
+    intervalle: [40, 65],
+    bourse: { duree: 30, facteur: 2 },
+    tempete: { duree: 8, repousse: 9 }, // la neige revient 9 fois plus vite
+  },
+
   joueur: {
     vitesse: 4,
     acceleration: 9, // réactivité de la vitesse

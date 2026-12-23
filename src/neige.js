@@ -65,10 +65,11 @@ export class Neige {
     }
   }
 
-  maj(dt) {
+  /** acceleration > 1 pendant une tempête. */
+  maj(dt, acceleration = 1) {
     this.attente += dt;
     if (this.attente >= PAS_REPOUSSE) {
-      const plus = this.attente / CONFIG.neige.dureeRepousse;
+      const plus = (this.attente * acceleration) / CONFIG.neige.dureeRepousse;
       this.attente = 0;
       const { grille, pixels } = this;
       for (let k = 0; k < grille.length; k++) {

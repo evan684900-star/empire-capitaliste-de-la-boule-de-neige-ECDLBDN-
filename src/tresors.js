@@ -17,6 +17,10 @@ const FORMES = {
     f.boite(0.55, 0.5, 0.55, '#3d63b8', 0, 0.25, 0).boite(0.57, 0.52, 0.11, '#f5bf3d', 0, 0.25, 0).boite(0.11, 0.52, 0.57, '#f5bf3d', 0, 0.25, 0);
     return f.sphere(0.09, '#f5bf3d', -0.08, 0.56, 0, undefined, 1).sphere(0.09, '#f5bf3d', 0.08, 0.56, 0, undefined, 1);
   },
+  chapeau() { // souvenir d'un concurrent absorbé
+    return new Assemblage().cylindre(0.36, 0.36, 0.05, '#1c1726', 0, 0.05, 0, undefined, 14).cylindre(0.25, 0.22, 0.5, '#1c1726', 0, 0.32, 0, undefined, 14)
+      .cylindre(0.235, 0.23, 0.1, '#b3161b', 0, 0.13, 0, undefined, 14);
+  },
   bonhomme() {
     const f = new Assemblage(), noir = '#231c2e';
     f.sphere(0.46, '#ffffff', 0, 0.4, 0, undefined, 1).sphere(0.32, '#ffffff', 0, 0.98, 0, undefined, 1).sphere(0.23, '#ffffff', 0, 1.42, 0, undefined, 1);
@@ -32,7 +36,7 @@ const FORMES = {
 export class Tresors {
   constructor(scene) {
     this.scene = scene;
-    this.geos = Object.fromEntries(Object.keys(CONFIG.tresors.types).map((t) => [t, FORMES[t]().geometrie()]));
+    this.geos = Object.fromEntries(Object.keys(FORMES).map((t) => [t, FORMES[t]().geometrie()]));
     this.boule = new THREE.Group();
     scene.add(this.boule);
     this.meshes = new Map();

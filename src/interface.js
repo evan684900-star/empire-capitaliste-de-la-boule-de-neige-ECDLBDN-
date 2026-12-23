@@ -62,7 +62,7 @@ export class Interface {
 
   demarrer() { $('accueil').hidden = true; $('hud').hidden = false; }
 
-  maj(jeu, lacet, dt) {
+  maj(jeu, lacet, dt, bourse = 0) {
     const ecart = jeu.argent - this.argentAffiche;
     // Le compteur attend l'arrivée des billets avant de monter.
     if (ecart < 0 || performance.now() > (this.attendre ?? 0)) {
@@ -79,7 +79,8 @@ export class Interface {
     const angle = lacet - Math.atan2(x - jeu.x, z - jeu.z);
     $('fleche').firstElementChild.style.transform = `rotate(${angle.toFixed(3)}rad)`;
     const d = Math.max(0, jeu.distanceStand - CONFIG.stand.zone.rayon);
-    this.texte('distance', d < 0.5 ? '' : `${nb(Math.ceil(d))} m`);
+    this.texte('distance', d < 0.5 ? '' : `${nb(Math.ceil(d))} m${bourse > 0 ? ` · ×2 · ${Math.ceil(bourse)} s` : ''}`);
+    $('fleche').classList.toggle('bourse', bourse > 0);
 
     $('fleche').style.opacity = jeu.boutique ? 0 : 1; // au stand, elle ne sert plus
 

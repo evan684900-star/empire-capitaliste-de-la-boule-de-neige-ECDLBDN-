@@ -4,9 +4,9 @@ const PAR_TOUCHE = {
 };
 const PAR_CODE = { KeyW: 'haut', KeyS: 'bas', KeyA: 'gauche', KeyD: 'droite' }; // claviers non latins
 
-/** Clavier (ZQSD / WASD / flèches) + joystick tactile qui apparaît sous le doigt. */
+/** Clavier (ZQSD / WASD / flèches), manette, et joystick tactile qui apparaît sous le doigt. */
 export class Controles {
-  constructor(zone, joystick) {
+  constructor(zone, joystick, tournerCamera) {
     this.touches = new Map(); // code physique → action, pour ne jamais « coller » une touche
     this.joy = { x: 0, y: 0 };
     this.doigt = null;
@@ -22,6 +22,16 @@ export class Controles {
     });
     addEventListener('keyup', (e) => this.touches.delete(e.code));
     addEventListener('blur', () => this.relacher());
+
+    // Souris : glisser fait tourner la caméra.
+    zone.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { this.souris = e.clientX; zone.setPointerCapture(e.pointerId); } });
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || this.souris === undefined) return;
+      if (!e.buttons) { this.souris = undefined; return; }
+      tournerCamera?.((this.souris - e.clientX) * 0.005);
+      this.souris = e.clientX;
+    });
+    zone.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') this.souris = undefined; });
 
     if (!joystick) return;
     zone.addEventListener('pointerdown', (e) => {
@@ -62,6 +72,13 @@ export class Controles {
     const a = new Set(this.touches.values());
     let x = a.has('droite') - a.has('gauche'), y = a.has('haut') - a.has('bas');
     if (x && y) { x *= Math.SQRT1_2; y *= Math.SQRT1_2; }
+    if (!x && !y) {
+      for (const m of navigator.getGamepads?.() ?? []) {
+        if (!m || m.axes.length < 2) continue;
+        const [mx, my] = m.axes, n = Math.hypot(mx, my);
+        if (n > 0.2) return { x: mx / Math.max(1, n), y: -my / Math.max(1, n) };
+      }
+    }
     return { x, y };
   }
 }

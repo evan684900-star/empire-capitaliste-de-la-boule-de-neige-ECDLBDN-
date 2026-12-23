@@ -104,6 +104,15 @@ export class Sons {
     this.jouer('grelot', { volume: 0.4, vitesse: Math.min(1.8, 0.9 + rang * 0.06) }); // de plus en plus aigu
     if (type === 'bonhomme') { this.varier('choc', 2, { volume: 0.5 }); this.varier('effort', 4, { volume: 0.4, vitesse: 1.35, dans: 0.05 }); }
   }
+  absorber() {
+    this.jouer('choc2', { volume: 0.9, vitesse: 0.8 });
+    this.varier('effort', 4, { volume: 0.5, vitesse: 1.25, dans: 0.05 });
+    this.jouer('foule', { volume: 0.3, dans: 0.25 });
+  }
+  decret(nom) {
+    if (nom === 'bourse') { this.jouer('caisse', { volume: 0.4 }); this.dire('vite', { dans: 0.6 }); }
+    else { this.jouer('vent', { volume: 0.6 }); this.jouer('grelots', { volume: 0.2 }); }
+  }
   refus() { this.dire('non', { repos: 0.7 }); }
   tropLourd() { this.jouer('effort4', { volume: 0.65 }); }
   choc(diametre) {

@@ -45,11 +45,20 @@ export class Decor {
       new THREE.SphereGeometry(300, 24, 16),
       new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, fog: false,
-        uniforms: { bas: { value: new THREE.Color(horizon) }, milieu: { value: new THREE.Color('#5d6bb0') }, haut: { value: new THREE.Color('#131a48') } },
+        uniforms: { bas: { value: new THREE.Color(horizon) }, milieu: { value: new THREE.Color('#5d6bb0') }, haut: { value: new THREE.Color('#131a48') }, nuit: { value: 0 }, temps: { value: 0 } },
         vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `varying vec3 d; uniform vec3 bas, milieu, haut;
-          void main() { float h = normalize(d).y;
-            gl_FragColor = vec4(mix(mix(bas, milieu, smoothstep(0., .2, h)), haut, smoothstep(.12, .6, h)), 1.);
+        fragmentShader: `varying vec3 d; uniform vec3 bas, milieu, haut; uniform float nuit, temps;
+          // Aurore boréale : deux rideaux qui ondulent, visibles seulement la nuit.
+          vec3 aurore(vec3 n) {
+            float a = atan(n.z, n.x), y = n.y;
+            float onde = sin(a * 3. + temps * .12 + sin(a * 7. - temps * .17) * .7);
+            float plis = .68 + .32 * sin(a * 46. + sin(a * 11. + temps * .4) * 3.);
+            float r1 = y - .24 - .06 * onde, r2 = y - .4 - .07 * sin(a * 2. - temps * .1);
+            float v1 = smoothstep(0., .03, r1) * exp(-max(r1, 0.) * 9.), v2 = smoothstep(0., .03, r2) * exp(-max(r2, 0.) * 8.);
+            return (mix(vec3(.05, .55, .32), vec3(.32, .12, .5), smoothstep(0., .25, r1)) * v1 + vec3(.12, .2, .5) * v2 * .7) * plis;
+          }
+          void main() { vec3 n = normalize(d); float h = n.y;
+            gl_FragColor = vec4(mix(mix(bas, milieu, smoothstep(0., .2, h)), haut, smoothstep(.12, .6, h)) + aurore(n) * nuit * .6, 1.);
             #include <colorspace_fragment>
           }`,
       }),
@@ -321,6 +330,7 @@ export class Decor {
     const h = this.heure, m = (cible, [a, b]) => cible.lerpColors(a, b, h);
     m(this.teintesCiel.bas.value, HEURES.bas); m(this.teintesCiel.milieu.value, HEURES.milieu); m(this.teintesCiel.haut.value, HEURES.haut);
     m(this.scene.fog.color, HEURES.bas); m(this.ambiance.color, HEURES.ambiance); m(this.soleil.color, HEURES.soleil);
+    this.teintesCiel.nuit.value = Math.max(0, h * 1.6 - 0.6);
     this.ambiance.intensity = 1.75 - h * 0.6;
     this.soleil.intensity = 2.1 - h * 0.85;
     this.lampe.intensity = 16 + h * 14;
@@ -359,6 +369,7 @@ export class Decor {
     this.temps += dt;
     const ecart = this.heureVoulue(jeu) - this.heure;
     if (Math.abs(ecart) > 0.001) { this.heure += ecart * Math.min(1, dt * 0.5); this.peindreHeure(); }
+    this.teintesCiel.temps.value = this.temps;
     this.voute.position.copy(cam.position);
     this.lumieres.uniforms.temps.value = this.temps;
     this.lumieres.uniforms.hauteur.value = hauteurPixels;

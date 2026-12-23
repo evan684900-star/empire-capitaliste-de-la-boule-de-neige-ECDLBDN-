@@ -34,6 +34,7 @@ export class Jeu {
     this.dx = this.dz = 0; // déplacement réel du dernier pas
     this.fraicheur = 0;
     this.bonus = 0;
+    this.facteur = 1; // multiplié par les décrets
     this.semer();
     this.pret = true; // faux tant qu'on n'est pas ressorti de la zone après une vente
     this.derniereVente = this.dernierChoc = -Infinity;
@@ -183,7 +184,7 @@ export class Jeu {
   }
 
   vendre() {
-    const vendue = { x: this.x, z: this.z, diametre: this.diametre, prix: prixBoule(this.diametre, this.bonus) };
+    const vendue = { x: this.x, z: this.z, diametre: this.diametre, prix: prixBoule(this.diametre, this.bonus) * this.facteur };
     vendue.victoire = this.diametre >= victoire.diametre - 1e-6;
     vendue.premiereVictoire = vendue.victoire && !this.fini;
     if (vendue.victoire) this.fini = true;

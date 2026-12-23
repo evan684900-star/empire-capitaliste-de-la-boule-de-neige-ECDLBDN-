@@ -8,6 +8,7 @@ export class CameraSuiveuse {
     this.cam = new THREE.PerspectiveCamera(C.champ, 1, 0.1, 400);
     this.pos = new THREE.Vector3();
     this.secousse = 0;
+    this.libre = 0; // secondes pendant lesquelles la souris garde la main
     this.calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.regard = new THREE.Vector3();
     this.voulu = new THREE.Vector3();
@@ -30,6 +31,8 @@ export class CameraSuiveuse {
     this.cam.updateProjectionMatrix();
   }
 
+  tourner(radians) { this.lacet += radians; this.libre = 1.5; }
+
   secouer(diametre) { if (!this.calme) this.secousse = 0.06 + diametre * 0.09; }
 
   /** Convertit une entrée (droite, avant) en direction du monde. */
@@ -41,7 +44,8 @@ export class CameraSuiveuse {
   maj(jeu, dt, fete = false) {
     // sin(écart) : aucune rotation si l'on marche vers la caméra, pas de tournis.
     const allure = Math.min(1, jeu.vitesse / 3);
-    this.lacet += Math.sin(jeu.cap - this.lacet) * C.suivi * allure * dt;
+    this.libre = Math.max(0, this.libre - dt);
+    if (!this.libre) this.lacet += Math.sin(jeu.cap - this.lacet) * C.suivi * allure * dt;
     this.taille += (jeu.diametre - this.taille) * (1 - Math.exp(-3 * dt));
     this.fete += ((fete ? 1 : 0) - this.fete) * (1 - Math.exp(-1.5 * dt));
 

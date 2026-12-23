@@ -70,11 +70,12 @@ export class Effets {
     this.poudre = new Particules(600);
     this.confettis = new Particules(700, { carre: true });
     this.feux = new Particules(2600, { additif: true });
-    this.flocons = this.creerFlocons(1400);
+    this.flocons = this.creerFlocons(2600);
     scene.add(this.poudre.objet, this.confettis.objet, this.feux.objet, this.flocons);
     this.blanc = new THREE.Color('#f4f8ff');
     this.gris = new THREE.Color('#b9b3cc');
     this.fumee = 0;
+    this.tempete = 0;
     this.fusees = [];
     this.reste = 0; this.prochain = 0;
   }
@@ -86,14 +87,16 @@ export class Effets {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { temps: { value: 0 }, oeil: { value: new THREE.Vector3() }, hauteur: { value: 600 }, halo: { value: textureHalo() } },
-      vertexShader: `uniform float temps, hauteur; uniform vec3 oeil; varying float a;
+      uniforms: { force: { value: 0 }, temps: { value: 0 }, oeil: { value: new THREE.Vector3() }, hauteur: { value: 600 }, halo: { value: textureHalo() } },
+      vertexShader: `uniform float temps, hauteur, force; uniform vec3 oeil; varying float a;
         void main() { vec3 p = position; p.y -= temps * (1.1 + fract(position.x * 7.) * .9);
           p.x += sin(temps * .7 + position.z) * .6; p.z += cos(temps * .5 + position.x) * .5;
           p = mod(p - oeil + 20., 40.) - 20. + oeil;
           vec4 v = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v;
           a = smoothstep(1., 4., -v.z) * smoothstep(20., 13., length(p - oeil)) * step(0., p.y);
-          gl_PointSize = (.1 + fract(position.z * 5.) * .1) * hauteur / max(1., -v.z); }`,
+          // La moitié des flocons n'apparaît que pendant une tempête.
+          a *= max(step(fract(position.x * 3.7), .5), force);
+          gl_PointSize = (.1 + fract(position.z * 5.) * .1) * (1. + force * .5) * hauteur / max(1., -v.z); }`,
       fragmentShader: 'varying float a; uniform sampler2D halo; void main() { gl_FragColor = vec4(1., 1., 1., texture2D(halo, gl_PointCoord).a * a); }',
     });
     const o = new THREE.Points(g, m);
@@ -140,9 +143,11 @@ export class Effets {
   artifice(duree) { this.reste = duree; this.prochain = 0; }
   arreter() { this.reste = 0; }
 
-  maj(dt, jeu, camera, hauteur) {
+  maj(dt, jeu, camera, hauteur, tempete = false) {
     const f = this.flocons.material.uniforms;
-    f.temps.value += dt; f.hauteur.value = hauteur; f.oeil.value.copy(camera.cam.position);
+    // La tempête accélère et épaissit la chute, en douceur.
+    this.tempete += ((tempete ? 1 : 0) - this.tempete) * Math.min(1, dt * 1.5);
+    f.temps.value += dt * (1 + this.tempete * 2.5); f.force.value = this.tempete; f.hauteur.value = hauteur; f.oeil.value.copy(camera.cam.position);
 
     // Fumée de la cheminée
     this.fumee -= dt;

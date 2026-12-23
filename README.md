@@ -11,7 +11,7 @@ npm run build    # production, dans dist/
 npm run preview  # tester le build
 ```
 
-Commandes : ZQSD, WASD ou flèches ; au tactile, glisse le doigt n'importe où. Au stand, clique ou utilise les touches 1, 2, 3 pour acheter.
+Commandes : ZQSD, WASD, flèches ou manette ; glisse la souris pour tourner la caméra ; au tactile, glisse le doigt n'importe où. Au stand, clique ou utilise les touches 1, 2, 3 pour acheter.
 
 Sur Vercel, importe le dépôt : Vite est détecté automatiquement (`npm run build`, dossier `dist`).
 
@@ -22,6 +22,7 @@ Sur Vercel, importe le dépôt : Vite est détecté automatiquement (`npm run bu
 | `neige.js` | grille de neige, traces et repousse |
 | `decor.js`, `affiches.js`, `effets.js` | jardin, propagande, particules |
 | `interface.js`, `textes.js` | affichage et slogans |
+| `rival.js`, `decrets.js` | le concurrent, les événements surprise |
 | `tresors.js`, `peuple.js` | objets à ramasser, spectateurs |
 | `sons.js`, `sons/` | enregistrements en domaine public ([crédits](src/sons/CREDITS.md)) |
 | `controles.js`, `camera.js`, `sauvegarde.js` | le reste du Plan |

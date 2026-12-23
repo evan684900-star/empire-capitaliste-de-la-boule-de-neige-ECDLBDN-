@@ -14,7 +14,9 @@ import { Decor } from './decor.js';
 import { Effets } from './effets.js';
 import { Tresors } from './tresors.js';
 import { Peuple } from './peuple.js';
-import { MESSAGE_STATUE } from './textes.js';
+import { Rival } from './rival.js';
+import { Decrets } from './decrets.js';
+import { MESSAGE_STATUE, RIVAL, DECRETS } from './textes.js';
 import { Sons } from './sons.js';
 import { charger, enregistrer } from './sauvegarde.js';
 import { CONFIG } from './config.js';
@@ -87,6 +89,31 @@ decor.statue(sauvegarde.fini);
 jeu.reinitialiser(sauvegarde);
 decor.fixerHeure(jeu);
 
+// --- Le concurrent
+const bouleRivale = new Boule('#c4b4d6');
+const bonhommeRival = new Bonhomme({ manteau: '#3a3148', echarpe: '#b3161b', gants: '#f5f0e6', hautDeForme: true });
+scene.add(bouleRivale.mesh, bonhommeRival.groupe);
+let rivalPresente = false;
+const rival = new Rival(neige, decor.obstacles, {
+  arrivee() {
+    bouleRivale.apparaitre();
+    if (!rivalPresente) { rivalPresente = true; ui.annoncer(RIVAL.arrivee); }
+  },
+  absorbe(x, z) {
+    tresors.coller({ type: 'chapeau', x, z }, boule.mesh);
+    effets.impact(x, z, 2.5);
+    camera.secouer(1);
+    sons.absorber();
+    peuple.acclamer(1);
+    ui.annoncer(RIVAL.absorbe, `+${Math.round(CONFIG.rival.bonus * 100)}\u00a0%`);
+  },
+  tropGros() { sons.refus(); ui.annoncer(RIVAL.tropGros); },
+  depart(x, z) { effets.impact(x, z, 1.5); },
+});
+const decrets = new Decrets({
+  debut(nom) { sons.decret(nom); ui.annoncer(DECRETS[nom].texte, DECRETS[nom].titre); },
+});
+
 const ui = new Interface({
   jouer() { sons.demarrer(); etat = 'jeu'; ui.demarrer(); },
   acheter: (type) => jeu.acheter(type),
@@ -95,6 +122,8 @@ const ui = new Interface({
   reprendre() { etat = 'jeu'; },
   recommencer() {
     decor.statue(false);
+    rival.reinitialiser();
+    decrets.reinitialiser();
     jeu.reinitialiser();
     tresors.vider();
     neige.remplir();
@@ -110,7 +139,7 @@ if (sauvegarde.temps > 1) document.getElementById('jouer').textContent = 'Repren
 ui.son(sons.actif);
 ui.argentAffiche = jeu.argent;
 
-const controles = new Controles(toile, document.getElementById('joystick'));
+const controles = new Controles(toile, document.getElementById('joystick'), (a) => { if (etat === 'jeu') camera.tourner(a); });
 addEventListener('keydown', (e) => {
   if (etat !== 'jeu' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   const i = ['1', '2', '3'].indexOf(e.code.replace(/^(Digit|Numpad)/, ''));
@@ -148,17 +177,21 @@ function ajusterFinesse(dt) {
 // --- Boucle
 function simuler(dt) {
   const { x, z } = camera.versMonde(controles.lire());
+  decrets.maj(dt);
+  jeu.facteur = decrets.facteur;
   const n = Math.max(1, Math.ceil(dt * 60 - 0.01)); // pas fixes ≤ 1/60 s, même si l'affichage rame
   for (let i = 0; i < n && etat === 'jeu'; i++) {
     jeu.pas(dt / n, x, z);
     boule.rouler(jeu.dx, jeu.dz, jeu.rayon);
+    rival.pas(dt / n, jeu);
+    if (rival.etat === 'roule') bouleRivale.rouler(rival.dx, rival.dz, rival.rayon);
     const d = Math.hypot(jeu.dx, jeu.dz);
     if (d > 0.002) {
       sons.crisser(d, jeu.diametre, jeu.fraicheur);
       if (jeu.fraicheur > 0.3 && Math.random() < 0.5) effets.poudreuse(jeu);
     }
   }
-  neige.maj(dt);
+  neige.maj(dt, decrets.repousse);
   avantSauvegarde -= dt;
   if (avantSauvegarde <= 0) { avantSauvegarde = CONFIG.sauvegarde.intervalle; sauver(); }
 }
@@ -171,15 +204,18 @@ rendu.setAnimationLoop((t) => {
   if (etat === 'jeu') { simuler(dt); ajusterFinesse(brut); }
   if (etat === 'fin') { jeu.vitesse = 0; neige.maj(dt); }
   boule.placer(jeu.x, jeu.z, jeu.rayon, dt);
+  bouleRivale.mesh.visible = rival.etat === 'roule';
+  bonhommeRival.groupe.visible = rival.etat !== 'absent';
+  if (rival.etat !== 'absent') { bouleRivale.placer(rival.x, rival.z, rival.rayon, dt); bonhommeRival.maj(rival, dt); }
   tresors.maj(dt, jeu, boule.mesh);
   peuple.maj(dt, jeu);
   bonhomme.maj(jeu, dt);
   camera.maj(jeu, dt, etat === 'fin');
   decor.maj(dt, jeu, camera.cam, hauteurPixels);
-  effets.maj(dt, jeu, camera, hauteurPixels);
-  ui.maj(jeu, camera.lacet, dt);
+  effets.maj(dt, jeu, camera, hauteurPixels, decrets.actuel === 'tempete');
+  ui.maj(jeu, camera.lacet, dt, decrets.actuel === 'bourse' ? decrets.reste : 0);
   rendu.render(scene, camera.cam);
 });
 
 // Accès pour les tests, retiré du build de production.
-if (import.meta.env.DEV) window.__jeu = { jeu, neige, camera, rendu, tresors, peuple, decor, effets, sons };
+if (import.meta.env.DEV) window.__jeu = { jeu, neige, camera, rendu, tresors, peuple, rival, decrets, decor, effets, sons };

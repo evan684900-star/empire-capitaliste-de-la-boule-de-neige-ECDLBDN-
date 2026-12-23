@@ -16,6 +16,15 @@ export const MESSAGES_TRESOR = {
   cadeau: 'Cadeau réquisitionné pour NOTRE boule. Le ruban aussi.',
   bonhomme: 'Un camarade a rejoint NOTRE boule. Il ne sera pas payé.',
 };
+export const RIVAL = {
+  arrivee: 'Un concurrent rôde dans le jardin. Fonce-lui dedans avec NOTRE boule !',
+  absorbe: "Concurrence éliminée. Le marché est libre : il t'appartient.",
+  tropGros: 'Sa boule est plus grosse que NOTRE boule. Reviens avec des arguments.',
+};
+export const DECRETS = {
+  bourse: { titre: 'Prix × 2', texte: "Le cours de la neige s'envole. Cours la vendre !" },
+  tempete: { titre: 'Tempête', texte: "L'État réimprime de la neige. Beaucoup de neige." },
+};
 export const MESSAGE_STATUE = "Le peuple t'a élevé une statue. Il l'a payée, bien sûr.";
 
 export const BOUTIQUE = {

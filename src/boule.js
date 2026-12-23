@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /** Boule de rayon 1 mise à l'échelle ; bosselée et tachetée pour que la rotation se voie. */
 export class Boule {
-  constructor() {
+  constructor(teinte = '#ffffff') {
     const g = new THREE.IcosahedronGeometry(1, 11);
     const pos = g.attributes.position;
     const couleurs = new Float32Array(pos.count * 3);
@@ -20,7 +20,7 @@ export class Boule {
     }
     g.setAttribute('color', new THREE.BufferAttribute(couleurs, 3));
     g.computeVertexNormals();
-    this.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    this.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: teinte, vertexColors: true, flatShading: true }));
     this.mesh.castShadow = true;
     this.axe = new THREE.Vector3();
     this.q = new THREE.Quaternion();

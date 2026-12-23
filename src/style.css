@@ -32,12 +32,15 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #distance { background: rgb(43 16 19 / .82); padding: 1px 10px 3px; white-space: nowrap; }
 #fleche svg { display: block; width: 32px; height: 32px; margin: 0 auto 2px; fill: var(--or); stroke: var(--rouge-fonce); stroke-width: 2.5; stroke-linejoin: round; }
 
+#fleche.bourse svg { animation: bond .5s infinite alternate ease-out; }
+#fleche.bourse #distance { background: var(--or); color: var(--encre); font-weight: 700; font-variant-numeric: tabular-nums; }
 #boutons { position: absolute; right: max(14px, env(safe-area-inset-right)); top: var(--haut); display: flex; gap: 8px; }
 #boutons button { width: 44px; height: 44px; background: rgb(125 12 20 / .82); border: 0; font-size: 22px; line-height: 1; display: grid; place-items: center; padding: 0; }
 #boutons button:hover { background: var(--rouge-fonce); }
 #boutons svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 #alerte { position: absolute; bottom: max(8%, 26px); left: 50%; transform: translateX(-50%); background: var(--or); color: var(--encre); font-weight: 700; font-size: 18px; padding: 3px 12px 5px; white-space: nowrap; animation: pulse 1s infinite alternate; }
+@keyframes bond { to { scale: 1.25; } }
 @keyframes pulse { to { background: #ffdf8a; } }
 
 #alerte:not([hidden]) + #annonces { bottom: calc(max(8%, 26px) + 48px); }
