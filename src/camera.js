@@ -45,8 +45,8 @@ export class CameraSuiveuse {
     const recul = (C.distance + d * C.distanceParMetre) * this.zoom + this.fete * 7;
     const hauteur = (C.hauteur + d * C.hauteurParMetre) * this.zoom;
     this.voulu.set(jeu.x - s * recul, hauteur, jeu.z - c * recul);
-    const avance = 0.9 + d * 0.5 + this.fete * 12;
-    this.cible.set(jeu.x + s * avance, d * 0.45 + 0.25 + this.fete * 9, jeu.z + c * avance);
+    const avance = 2.9 + d * 0.5 + this.fete * 12;
+    this.cible.set(jeu.x + s * avance, d * 0.45 + 0.55 + this.fete * 9, jeu.z + c * avance);
 
     const k = this.saut ? 1 : 1 - Math.exp(-9 * dt);
     this.saut = false;

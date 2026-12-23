@@ -10,40 +10,147 @@ import { Bonhomme } from './bonhomme.js';
 import { Controles } from './controles.js';
 import { CameraSuiveuse } from './camera.js';
 import { Interface } from './interface.js';
+import { Decor } from './decor.js';
+import { Effets } from './effets.js';
+import { Sons } from './sons.js';
+import { charger, enregistrer } from './sauvegarde.js';
+import { CONFIG } from './config.js';
 import { TYPES } from './economie.js';
 
+// Les affiches sont peintes dans un canevas : il faut la police avant.
+await Promise.race([document.fonts.load('700 40px Oswald', 'É'), new Promise((r) => setTimeout(r, 2000))]).catch(() => {});
+
+const sauvegarde = charger();
 const toile = document.getElementById('scene');
-const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true });
-const scene = new THREE.Scene(); scene.background = new THREE.Color('#8fa8cf');
-scene.add(new THREE.HemisphereLight('#fff', '#89a', 2), new THREE.DirectionalLight('#fff', 1.5));
-const neige = new Neige(), boule = new Boule(), perso = new Bonhomme(), camera = new CameraSuiveuse();
-scene.add(neige.sol, boule.mesh, perso.groupe);
-let actif = false;
+const rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'high-performance' });
+rendu.shadowMap.enabled = true;
+rendu.shadowMap.type = THREE.PCFShadowMap;
+
+const scene = new THREE.Scene();
+const sons = new Sons(sauvegarde.son);
+const neige = new Neige();
+const decor = new Decor(scene);
+const effets = new Effets(scene, sons);
+const boule = new Boule();
+const bonhomme = new Bonhomme();
+const camera = new CameraSuiveuse();
+scene.add(neige.sol, boule.mesh, bonhomme.groupe);
+
+let etat = 'accueil'; // accueil | jeu | pause | fin
 const v = new THREE.Vector3();
-const jeu = new Jeu(neige, [], {
-  vente({ x, z, diametre, prix }) {
+
+const jeu = new Jeu(neige, decor.obstacles, {
+  vente({ x, z, diametre, prix, victoire, premiereVictoire }) {
     v.set(x, diametre / 2, z).project(camera.cam);
-    ui.billets({ x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }, prix);
-    ui.vente(prix); boule.apparaitre(); ui.boutique(jeu.boutique, jeu);
+    ui.billets({ x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }, prix);
+    effets.fete(x, diametre * 0.6, z, Math.round(40 + diametre * 60));
+    boule.apparaitre();
+    sons.ding();
+    ui.boutique(jeu.boutique, jeu);
+    if (victoire) { effets.artifice(premiereVictoire ? 60 : 7); sons.noel(); }
+    if (premiereVictoire) { etat = 'fin'; controles.relacher(); ui.fin(jeu); } else ui.vente(prix);
+    sauver();
   },
-  refus: () => ui.refus(),
-  boutique: (o) => ui.boutique(o, jeu),
-  achat: (t, ok) => ok && ui.achat(t, jeu),
+  refus() { ui.refus(); },
+  max() { sons.lourd(); },
+  boutique(ouverte) { ui.boutique(ouverte, jeu); },
+  achat(type, ok) {
+    if (!ok) return sons.refus();
+    sons.achat();
+    ui.achat(type, jeu);
+    sauver();
+  },
 });
+jeu.reinitialiser(sauvegarde);
+
 const ui = new Interface({
-  jouer() { actif = true; ui.demarrer(); }, acheter: (t) => jeu.acheter(t), son() {}, continuer() {},
-  pause() { actif = false; }, reprendre() { actif = true; },
-  recommencer() { jeu.reinitialiser(); neige.remplir(); ui.boutique(false, jeu); },
+  jouer() { sons.demarrer(); etat = 'jeu'; ui.demarrer(); },
+  acheter: (type) => jeu.acheter(type),
+  son() { sons.basculer(!sons.actif); sons.demarrer(); ui.son(sons.actif); sauver(); },
+  pause() { etat = 'pause'; controles.relacher(); },
+  reprendre() { etat = 'jeu'; },
+  recommencer() {
+    jeu.reinitialiser();
+    neige.remplir();
+    effets.arreter();
+    camera.replacer(jeu.cap, jeu.diametre);
+    boule.apparaitre();
+    ui.boutique(false, jeu);
+    sauver();
+  },
+  continuer() { etat = 'jeu'; effets.arreter(); ui.fermerFin(); ui.boutique(jeu.boutique, jeu); },
 });
-ui.son(true);
-const ctl = new Controles(toile);
-const taille = () => { rendu.setSize(innerWidth, innerHeight, false); camera.redimensionner(innerWidth, innerHeight); };
-taille(); addEventListener('resize', taille);
-let t0 = performance.now();
+ui.son(sons.actif);
+ui.argentAffiche = jeu.argent;
+
+const controles = new Controles(toile, document.getElementById('joystick'));
+addEventListener('keydown', (e) => {
+  if (etat !== 'jeu' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const i = ['1', '2', '3'].indexOf(e.code.replace(/^(Digit|Numpad)/, ''));
+  if (i >= 0 && jeu.boutique) jeu.acheter(TYPES[i]);
+});
+
+// --- Sauvegarde
+function sauver() { enregistrer({ ...jeu.exporter(), son: sons.actif }); }
+let avantSauvegarde = CONFIG.sauvegarde.intervalle;
+document.addEventListener('visibilitychange', () => { if (document.hidden && etat !== 'accueil') sauver(); });
+addEventListener('pagehide', () => { if (etat !== 'accueil') sauver(); });
+
+// --- Taille et finesse d'image
+let finesse = Math.min(devicePixelRatio, 2), hauteurPixels = 600;
+function redimensionner() {
+  rendu.setPixelRatio(finesse);
+  rendu.setSize(innerWidth, innerHeight, false);
+  camera.redimensionner(innerWidth, innerHeight);
+  // Convertit une taille en mètres en pixels à 1 m de distance.
+  hauteurPixels = (innerHeight * finesse) / (2 * Math.tan(THREE.MathUtils.degToRad(CONFIG.camera.champ / 2)));
+}
+addEventListener('resize', redimensionner);
+redimensionner();
+
+// Si la machine peine à tenir la cadence, on baisse la finesse plutôt que les images par seconde.
+let mesure = 0, images = 0;
+function ajusterFinesse(dt) {
+  if (dt > 0.2) { mesure = images = 0; return; } // onglet en veille
+  mesure += dt; images++;
+  if (mesure < 2.5) return;
+  if (images / mesure < 50 && finesse > 0.75) { finesse = Math.max(0.75, finesse * 0.8); redimensionner(); }
+  mesure = images = 0;
+}
+
+// --- Boucle
+function simuler(dt) {
+  const { x, z } = camera.versMonde(controles.lire());
+  const n = Math.max(1, Math.ceil(dt * 60 - 0.01)); // pas fixes ≤ 1/60 s, même si l'affichage rame
+  for (let i = 0; i < n && etat === 'jeu'; i++) {
+    jeu.pas(dt / n, x, z);
+    boule.rouler(jeu.dx, jeu.dz, jeu.rayon);
+    const d = Math.hypot(jeu.dx, jeu.dz);
+    if (d > 0.002) {
+      sons.crisser(d, jeu.diametre, jeu.fraicheur);
+      if (jeu.fraicheur > 0.3 && Math.random() < 0.5) effets.poudreuse(jeu);
+    }
+  }
+  neige.maj(dt);
+  avantSauvegarde -= dt;
+  if (avantSauvegarde <= 0) { avantSauvegarde = CONFIG.sauvegarde.intervalle; sauver(); }
+}
+
+let avant = performance.now();
 rendu.setAnimationLoop((t) => {
-  const dt = Math.min(.05, (t - t0) / 1000); t0 = t;
-  if (actif) { const m = camera.versMonde(ctl.lire()); jeu.pas(dt, m.x, m.z); neige.maj(dt); boule.rouler(jeu.dx, jeu.dz, jeu.rayon); ui.maj(jeu, camera.lacet, dt); }
-  boule.placer(jeu.x, jeu.z, jeu.rayon, dt); perso.maj(jeu, dt); camera.maj(jeu, dt);
+  const brut = Math.max(0, (t - avant) / 1000);
+  avant = t;
+  const dt = Math.min(0.1, brut);
+  if (etat === 'jeu') { simuler(dt); ajusterFinesse(brut); }
+  if (etat === 'fin') { jeu.vitesse = 0; neige.maj(dt); }
+  boule.placer(jeu.x, jeu.z, jeu.rayon, dt);
+  bonhomme.maj(jeu, dt);
+  camera.maj(jeu, dt, etat === 'fin');
+  decor.maj(dt, jeu, camera.cam, hauteurPixels);
+  effets.maj(dt, jeu, camera, hauteurPixels);
+  ui.maj(jeu, camera.lacet, dt);
   rendu.render(scene, camera.cam);
 });
-window.__jeu = { neige, jeu, camera };
+
+// Accès pour les tests, retiré du build de production.
+if (import.meta.env.DEV) window.__jeu = { jeu, neige, camera, rendu, decor, effets, sons };
