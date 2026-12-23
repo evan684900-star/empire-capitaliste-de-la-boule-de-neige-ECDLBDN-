@@ -1,6 +1,25 @@
-/** Tous les sons sont fabriqués avec Web Audio : aucun fichier. */
+// De vrais enregistrements en domaine public : origines dans sons/CREDITS.md.
+const FICHIERS = Object.fromEntries(
+  Object.entries(import.meta.glob('./sons/*.mp3', { eager: true, query: '?url', import: 'default' }))
+    .map(([chemin, url]) => [chemin.slice(7, -4), url]),
+);
+const VOLUME = 0.85;
+const hasard = (a, b) => a + Math.random() * (b - a);
+
 export class Sons {
-  constructor(actif = true) { this.actif = actif; this.parcouru = 0; }
+  constructor(actif = true) {
+    this.actif = actif;
+    this.parcouru = 0;
+    this.sons = {};
+    this.derniers = {};
+    this.voixLibre = 0;
+    this.essoufflement = 14;
+    // Téléchargement dès l'accueil ; un son manquant reste muet, le jeu continue.
+    this.telecharges = Object.entries(FICHIERS).map(async ([nom, url]) => {
+      try { const r = await fetch(url); if (r.ok) return [nom, await r.arrayBuffer()]; } catch { /* hors ligne */ }
+      return null;
+    });
+  }
 
   /** À appeler depuis un geste de l'utilisateur (règle des navigateurs). */
   demarrer() {
@@ -9,79 +28,100 @@ export class Sons {
       if (!Ctx) return;
       this.ctx = new Ctx();
       this.sortie = this.ctx.createGain();
-      this.sortie.gain.value = this.actif ? 0.8 : 0;
+      this.sortie.gain.value = this.actif ? VOLUME : 0;
       this.sortie.connect(this.ctx.createDynamicsCompressor()).connect(this.ctx.destination);
-      const n = this.ctx.sampleRate;
-      this.bruitBlanc = this.ctx.createBuffer(1, n, n);
-      const d = this.bruitBlanc.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      this.chargement = Promise.all(this.telecharges.map(async (p) => {
+        const fichier = await p;
+        if (!fichier) return;
+        const [nom, donnees] = fichier;
+        try { this.sons[nom] = await this.ctx.decodeAudioData(donnees); } catch { return; }
+        if (nom === 'vent') this.jouer('vent', { volume: 0.16, boucle: true });
+        if (nom === 'grelots') this.jouer('grelots', { volume: 0.3 });
+      }));
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
 
   basculer(actif) {
     this.actif = actif;
-    this.sortie?.gain.setTargetAtTime(actif ? 0.8 : 0, this.ctx.currentTime, 0.02);
+    this.sortie?.gain.setTargetAtTime(actif ? VOLUME : 0, this.ctx.currentTime, 0.02);
   }
 
-  get pret() { return this.actif && this.ctx?.state === 'running'; }
-
-  note(freq, quand, duree, volume, type = 'sine', vers = freq) {
-    if (!this.pret) return;
-    const t = this.ctx.currentTime + quand, o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t);
-    if (vers !== freq) o.frequency.exponentialRampToValueAtTime(vers, t + duree);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(volume, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
-    o.connect(g).connect(this.sortie);
-    o.start(t); o.stop(t + duree + 0.02);
+  jouer(nom, { volume = 1, dans = 0, vitesse = 1, boucle = false } = {}) {
+    const son = this.sons[nom];
+    if (!son || (!this.actif && !boucle && son.duration < 10)) return null;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    s.buffer = son;
+    s.playbackRate.value = vitesse;
+    g.gain.value = volume;
+    if (boucle) { s.loop = true; s.loopStart = 0.06; s.loopEnd = son.duration - 0.06; }
+    s.connect(g).connect(this.sortie);
+    s.start(this.ctx.currentTime + dans);
+    return { source: s, gain: g };
   }
 
-  souffle(freq, q, quand, duree, volume, type = 'bandpass') {
-    if (!this.pret) return;
-    const t = this.ctx.currentTime + quand, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-    s.buffer = this.bruitBlanc;
-    f.type = type; f.frequency.value = freq; f.Q.value = q;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(volume, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
-    s.connect(f).connect(g).connect(this.sortie);
-    s.start(t, Math.random() * Math.max(0, 1 - duree), duree + 0.02);
+  /** Une variante au hasard, jamais deux fois la même de suite. */
+  varier(nom, nombre, options) {
+    let i;
+    do i = 1 + Math.floor(Math.random() * nombre); while (i === this.derniers[nom]);
+    this.derniers[nom] = i;
+    return this.jouer(nom + i, options);
   }
 
-  /** Crissement : de petits grains de bruit rythmés par la distance, plus graves si la boule est grosse. */
+  /** Une seule voix à la fois, sinon le peuple devient bavard. */
+  dire(nom, { volume = 0.8, dans = 0, repos = 5 } = {}) {
+    if (!this.ctx || this.ctx.currentTime < this.voixLibre) return;
+    this.voixLibre = this.ctx.currentTime + dans + repos;
+    this.jouer(nom, { volume, dans });
+  }
+
+  /** Pas dans la neige, rythmés par la distance ; plus graves et plus lourds avec une grosse boule. */
   crisser(distance, diametre, fraicheur) {
     this.parcouru += distance;
-    if (this.parcouru < 0.34) return;
-    this.parcouru = Math.random() * 0.08;
-    const grave = 1 / (1 + diametre * 0.35);
-    const v = (0.05 + 0.16 * fraicheur) * (1 + diametre * 0.08);
-    this.souffle((1500 + Math.random() * 900) * grave, 1.6, 0, 0.09, v);
-    this.souffle((3200 + Math.random() * 1500) * grave, 3, 0.03, 0.06, v * 0.6);
-    if (diametre > 1.5) this.souffle(130, 0.8, 0, 0.16, Math.min(0.35, diametre * 0.06), 'lowpass');
-  }
-
-  ding() {
-    this.souffle(2500, 1, 0, 0.05, 0.2);
-    for (const [f, t] of [[1319, 0.02], [1976, 0.13]]) {
-      this.note(f, t, 1.1, 0.26); this.note(f * 2.76, t, 0.45, 0.07); this.note(f * 2, t, 0.7, 0.08);
+    if (this.parcouru < 0.95 + diametre * 0.08) return;
+    this.parcouru = 0;
+    const neige = 0.3 + 0.7 * fraicheur;
+    this.varier('pas', 8, { volume: 0.42 * neige, vitesse: hasard(0.92, 1.1) });
+    if (diametre > 1.2) this.varier('lourd', 4, { volume: Math.min(0.6, diametre * 0.12) * neige, vitesse: hasard(0.75, 0.95) - diametre * 0.04 });
+    if (diametre > 2 && --this.essoufflement < 0) {
+      this.essoufflement = hasard(9, 18);
+      if (this.ctx?.currentTime > this.voixLibre) this.varier('effort', 4, { volume: 0.35 });
     }
   }
-  achat() { [523, 659, 784, 1047].forEach((f, i) => this.note(f, i * 0.065, 0.22, 0.16, 'triangle')); }
-  refus() { this.note(196, 0, 0.14, 0.13, 'square'); this.note(147, 0.13, 0.24, 0.13, 'square'); }
-  lourd() { this.note(165, 0, 0.35, 0.3, 'triangle', 82); }
-  fusee() { this.note(380, 0, 0.7, 0.035, 'sine', 1500); }
-  explosion() { this.souffle(260, 0.5, 0, 0.9, 0.55, 'lowpass'); this.souffle(3800, 0.8, 0.12, 0.7, 0.06); }
 
-  /** Refrain de « Vive le vent » (Jingle Bells, 1857, domaine public). */
-  noel() {
-    const mi = 659, fa = 698, sol = 784, re = 587, do_ = 523, n = 0.23;
-    let t = 0.5;
-    for (const [f, d] of [[mi, 1], [mi, 1], [mi, 2], [mi, 1], [mi, 1], [mi, 2], [mi, 1], [sol, 1], [do_, 1.5], [re, 0.5], [mi, 4],
-      [fa, 1], [fa, 1], [fa, 1.5], [fa, 0.5], [fa, 1], [mi, 1], [mi, 1], [mi, 0.5], [mi, 0.5], [sol, 1], [sol, 1], [fa, 1], [re, 1], [do_, 4]]) {
-      this.note(f * 2, t, 0.8, 0.11); this.note(f * 4, t, 0.4, 0.035); this.note(f / 2, t, d * n, 0.06, 'triangle');
-      t += d * n;
-    }
+  vente(prix, victoire) {
+    this.jouer('caisse', { volume: 0.8 });
+    this.jouer('pieces', { volume: Math.min(0.65, 0.15 + Math.log10(prix + 1) * 0.14), dans: 0.55 });
+    if (prix >= 400 && !victoire) this.jouer('foule', { volume: 0.4, dans: 0.3 });
+    if (Math.random() < 0.3) this.dire('merci', { dans: 0.9, repos: 20 });
+  }
+  achat(type) {
+    this.jouer('grelot', { volume: 0.5 });
+    if (type === 'force') this.varier('effort', 4, { volume: 0.6, dans: 0.15 });
+    else this.dire(type === 'pelle' ? 'allez' : 'vite', { dans: 0.15, repos: 1.5 });
+  }
+  refus() { this.dire('non', { repos: 0.7 }); }
+  tropLourd() { this.jouer('effort4', { volume: 0.65 }); }
+  choc(diametre) {
+    this.varier('choc', 2, { volume: Math.min(0.9, 0.35 + diametre * 0.12), vitesse: Math.max(0.6, 1.1 - diametre * 0.08) });
+  }
+  fusee() { this.jouer('fusee', { volume: 0.16, vitesse: hasard(0.9, 1.25) }); }
+  explosion() { this.varier('feu', 3, { volume: hasard(0.25, 0.42), vitesse: hasard(0.85, 1.1), dans: 0.08 }); }
+
+  /** Fin : foule, Père Noël, « Joyeux Noël » et « Mon beau sapin » au symphonion. */
+  noel(complet) {
+    this.jouer('foule', { volume: 0.6, dans: 0.4 });
+    this.voixLibre = 0;
+    this.dire('hoho', { dans: 1.2, volume: 0.9, repos: 6 });
+    if (!complet || !this.ctx) return;
+    this.jouer('noel', { volume: 0.95, dans: 3.7 });
+    this.jouer('grelots', { volume: 0.25, dans: 3.2 });
+    this.musique = this.jouer('sapin', { volume: 0.5, dans: 4.6 });
+  }
+  finNoel() {
+    if (!this.musique) return;
+    this.musique.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4);
+    this.musique.source.stop(this.ctx.currentTime + 2);
+    this.musique = null;
   }
 }

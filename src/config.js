@@ -47,6 +47,8 @@ export const CONFIG = {
     fermetureBoutique: 9.5, // la boutique se ferme au-delà de cette distance
   },
 
+  maison: { x: -14, z: -23.5 },
+
   depart: { x: 0, z: 5, cap: Math.PI }, // cap π = vers le stand
 
   camera: {

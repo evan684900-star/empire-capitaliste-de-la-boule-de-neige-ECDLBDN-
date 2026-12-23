@@ -23,7 +23,7 @@ export class Decor {
     this.ciel();
     this.eclairage();
     this.cloture();
-    this.maison(-14, -23.5);
+    this.maison(CONFIG.maison.x, CONFIG.maison.z);
     this.stand();
     this.sapins();
     this.affiches();
@@ -118,7 +118,7 @@ export class Decor {
     m.position.set(x, 0, z);
     m.scale.setScalar(e);
     this.scene.add(m);
-    this.caches.push({ mesh: m, x, z, r: 1.4 * e, h: 4 * e });
+    this.caches.push({ mesh: m, x, z, r: 1.4 * e, h: 4 * e, sapin: true, secousse: 0 });
     if (!decore) return;
     for (let i = 0; i < 26; i++) {
       const t = i / 26, a = t * 25, r = (1.32 - t * 1.12) * e;
@@ -305,6 +305,13 @@ export class Decor {
     this.scene.add(new THREE.Points(g, this.lumieres));
   }
 
+  /** Secoue le sapin touché et le renvoie, ou null si l'obstacle n'en est pas un. */
+  secouer(x, z) {
+    const s = this.caches.find((c) => c.sapin && Math.hypot(c.x - x, c.z - z) < c.r + 0.3);
+    if (s) s.secousse = 1;
+    return s ?? null;
+  }
+
   maj(dt, jeu, cam, hauteurPixels) {
     this.temps += dt;
     this.voute.position.copy(cam.position);
@@ -326,6 +333,10 @@ export class Decor {
     const cx = cam.position.x, cz = cam.position.z, dx = jeu.x - cx, dz = jeu.z - cz, d2 = dx * dx + dz * dz;
     const but = jeu.diametre * 0.5;
     for (const c of this.caches) {
+      if (c.secousse > 0) {
+        c.secousse = Math.max(0, c.secousse - dt * 1.4);
+        c.mesh.rotation.z = Math.sin(c.secousse * 28) * 0.05 * c.secousse;
+      }
       const t = Math.min(1, Math.max(0, ((c.x - cx) * dx + (c.z - cz) * dz) / d2));
       const loin = Math.hypot(cx + dx * t - c.x, cz + dz * t - c.z);
       const devant = t < 0.96 && loin < c.r + but * t && cam.position.y + (but - cam.position.y) * t < c.h;

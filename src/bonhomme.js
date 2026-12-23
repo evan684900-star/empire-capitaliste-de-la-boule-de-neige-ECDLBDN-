@@ -62,6 +62,8 @@ export class Bonhomme {
     // Petite boule : plié en deux, bras vers le sol. Grosse boule : bras tendus devant.
     const t = THREE.MathUtils.clamp(jeu.diametre / 1.1, 0, 1);
     const pench = mix(0.95, 0.3, t) * mix(0.75, 1, this.lisse);
+    this.souffle = (this.souffle ?? 0) + dt;
+    this.buste.scale.y = 1 + Math.sin(this.souffle * 2.4) * 0.015 * (1 - this.lisse); // il respire
     this.buste.rotation.x = pench;
     this.tete.rotation.x = -pench * 0.75;
     const angle = mix(0.75, 1.75, t);

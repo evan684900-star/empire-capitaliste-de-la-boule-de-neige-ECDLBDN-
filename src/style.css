@@ -34,9 +34,10 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #boutons button:hover { background: var(--rouge-fonce); }
 #boutons svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
-#alerte { position: absolute; top: calc(var(--haut) + 64px); left: 50%; transform: translateX(-50%); background: var(--or); color: var(--encre); font-weight: 700; font-size: 18px; padding: 3px 12px 5px; white-space: nowrap; animation: pulse 1s infinite alternate; }
+#alerte { position: absolute; bottom: max(8%, 26px); left: 50%; transform: translateX(-50%); background: var(--or); color: var(--encre); font-weight: 700; font-size: 18px; padding: 3px 12px 5px; white-space: nowrap; animation: pulse 1s infinite alternate; }
 @keyframes pulse { to { background: #ffdf8a; } }
 
+#alerte:not([hidden]) + #annonces { bottom: calc(max(8%, 26px) + 48px); }
 #annonces { position: absolute; left: 50%; bottom: max(8%, 26px); transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); text-align: center; }
 #annonces p { display: inline-block; background: rgb(125 12 20 / .82); padding: 4px 14px 6px; font-size: 16px; line-height: 1.3; text-wrap: balance; animation: entree .3s ease-out; transition: opacity .4s; }
 #annonces b { color: var(--or); font-size: 20px; margin-right: 10px; }
@@ -103,7 +104,6 @@ dialog button { font-size: 18px; padding: 8px 14px; flex: 1 1 auto; }
   .article + .article { border-top: 0; border-left: 1px solid #dcc59b; }
   .article button { width: 100%; min-width: 0; margin-top: 4px; }
   .niveaux { display: none; }
-  #alerte { top: calc(var(--haut) + 112px); }
   .boutique-ouverte #annonces { bottom: 134px; }
 }
 @media (max-width: 640px) { dl { gap: 10px 20px; } dd { font-size: 20px; } #fin .panneau { padding-inline: 12px; } }

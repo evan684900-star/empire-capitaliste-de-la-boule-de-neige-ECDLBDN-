@@ -80,7 +80,7 @@ export class Interface {
 
     $('fleche').style.opacity = jeu.boutique ? 0 : 1; // au stand, elle ne sert plus
 
-    const alerte = jeu.auMax ? MESSAGE_MAX : '';
+    const alerte = jeu.auMax && !jeu.boutique ? MESSAGE_MAX : '';
     if (alerte !== this.alerte) { this.alerte = alerte; $('alerte').hidden = !alerte; $('alerte').textContent = alerte; }
   }
 
@@ -91,7 +91,7 @@ export class Interface {
     for (const type of TYPES) {
       const n = jeu.niveaux[type], el = this.articles[type], cout = coutSuivant(type, n);
       el.querySelectorAll('.niveaux i').forEach((p, i) => p.classList.toggle('ok', i < n));
-      const suite = cout === null ? EFFETS[type](n) : `${EFFETS[type](n)} → ${EFFETS[type](n + 1)}`;
+      const suite = cout === null ? EFFETS[type](n) : `${EFFETS[type](n).split('\u00a0')[0]} → ${EFFETS[type](n + 1)}`;
       el.querySelector('.effet').textContent = suite;
       const b = el.querySelector('button'), manque = cout === null ? 0 : cout - jeu.argent;
       b.innerHTML = cout === null ? 'Complet' : manque > 0 ? `${euros(cout)}` : `${euros(cout)}`;

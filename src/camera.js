@@ -6,6 +6,9 @@ const C = CONFIG.camera;
 export class CameraSuiveuse {
   constructor() {
     this.cam = new THREE.PerspectiveCamera(C.champ, 1, 0.1, 400);
+    this.pos = new THREE.Vector3();
+    this.secousse = 0;
+    this.calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.regard = new THREE.Vector3();
     this.voulu = new THREE.Vector3();
     this.cible = new THREE.Vector3();
@@ -26,6 +29,8 @@ export class CameraSuiveuse {
     this.zoom = l < h ? 1.25 : 1;
     this.cam.updateProjectionMatrix();
   }
+
+  secouer(diametre) { if (!this.calme) this.secousse = 0.06 + diametre * 0.09; }
 
   /** Convertit une entrée (droite, avant) en direction du monde. */
   versMonde({ x, y }) {
@@ -50,8 +55,12 @@ export class CameraSuiveuse {
 
     const k = this.saut ? 1 : 1 - Math.exp(-9 * dt);
     this.saut = false;
-    this.cam.position.lerp(this.voulu, k);
+    this.pos.lerp(this.voulu, k);
     this.regard.lerp(this.cible, k);
+    this.secousse *= Math.exp(-7 * dt);
+    const s2 = this.secousse;
+    this.cam.position.copy(this.pos);
+    if (s2 > 0.002) this.cam.position.add(this.cible.set((Math.random() - 0.5) * s2, (Math.random() - 0.5) * s2, (Math.random() - 0.5) * s2));
     this.cam.lookAt(this.regard);
   }
 }

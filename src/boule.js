@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /** Boule de rayon 1 mise à l'échelle ; bosselée et tachetée pour que la rotation se voie. */
 export class Boule {
   constructor() {
-    const g = new THREE.IcosahedronGeometry(1, 5);
+    const g = new THREE.IcosahedronGeometry(1, 11);
     const pos = g.attributes.position;
     const couleurs = new Float32Array(pos.count * 3);
     const v = new THREE.Vector3(), c = new THREE.Color();

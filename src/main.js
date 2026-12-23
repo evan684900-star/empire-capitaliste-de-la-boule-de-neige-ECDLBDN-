@@ -45,18 +45,26 @@ const jeu = new Jeu(neige, decor.obstacles, {
     ui.billets({ x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }, prix);
     effets.fete(x, diametre * 0.6, z, Math.round(40 + diametre * 60));
     boule.apparaitre();
-    sons.ding();
+    sons.vente(prix, victoire);
+    navigator.vibrate?.(victoire ? [60, 60, 60, 60, 200] : 40);
     ui.boutique(jeu.boutique, jeu);
-    if (victoire) { effets.artifice(premiereVictoire ? 60 : 7); sons.noel(); }
+    if (victoire) { effets.artifice(premiereVictoire ? 60 : 7); sons.noel(premiereVictoire); }
     if (premiereVictoire) { etat = 'fin'; controles.relacher(); ui.fin(jeu); } else ui.vente(prix);
     sauver();
   },
   refus() { ui.refus(); },
-  max() { sons.lourd(); },
+  max() { sons.tropLourd(); },
+  choc({ x, z }) {
+    sons.choc(jeu.diametre);
+    camera.secouer(jeu.diametre);
+    effets.impact(x, z, jeu.diametre);
+    const sapin = decor.secouer(x, z);
+    if (sapin) effets.neigeDuSapin(sapin);
+  },
   boutique(ouverte) { ui.boutique(ouverte, jeu); },
   achat(type, ok) {
     if (!ok) return sons.refus();
-    sons.achat();
+    sons.achat(type);
     ui.achat(type, jeu);
     sauver();
   },
@@ -78,8 +86,9 @@ const ui = new Interface({
     ui.boutique(false, jeu);
     sauver();
   },
-  continuer() { etat = 'jeu'; effets.arreter(); ui.fermerFin(); ui.boutique(jeu.boutique, jeu); },
+  continuer() { etat = 'jeu'; effets.arreter(); sons.finNoel(); ui.fermerFin(); ui.boutique(jeu.boutique, jeu); },
 });
+if (sauvegarde.temps > 1) document.getElementById('jouer').textContent = 'Reprendre la lutte';
 ui.son(sons.actif);
 ui.argentAffiche = jeu.argent;
 

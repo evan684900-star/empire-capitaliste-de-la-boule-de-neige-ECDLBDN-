@@ -11,7 +11,7 @@ export class Jeu {
   /**
    * @param neige grille { fraicheur(x, z, dx, dz, rayon), vider(x, z, rayon) }
    * @param obstacles cercles { x, z, r }
-   * @param ev rappels { vente, max, refus, boutique, achat }
+   * @param ev rappels { vente, max, refus, boutique, achat, choc }
    */
   constructor(neige, obstacles, ev = {}) {
     this.neige = neige;
@@ -34,7 +34,8 @@ export class Jeu {
     this.dx = this.dz = 0; // déplacement réel du dernier pas
     this.fraicheur = 0;
     this.pret = true; // faux tant qu'on n'est pas ressorti de la zone après une vente
-    this.derniereVente = -Infinity;
+    this.derniereVente = this.dernierChoc = -Infinity;
+    this.bloque = false;
     this.boutique = false;
     this.auMax = false;
     this.placerJoueur();
@@ -75,6 +76,14 @@ export class Jeu {
     this.collisions();
     this.dx = this.x - ax;
     this.dz = this.z - az;
+
+    // Choc : lancée, la boule vient d'être arrêtée net par un obstacle.
+    const bloque = this.vitesse > 1.5 && Math.hypot(this.dx, this.dz) < this.vitesse * dt * 0.45;
+    if (bloque && !this.bloque && this.temps - this.dernierChoc > 0.7) {
+      this.dernierChoc = this.temps;
+      this.ev.choc?.({ x: this.x + Math.sin(this.cap) * this.rayon, z: this.z + Math.cos(this.cap) * this.rayon });
+    }
+    this.bloque = bloque;
 
     this.grossir(Math.min(Math.hypot(this.dx, this.dz), this.vitesse * dt));
     this.neige.vider(this.x, this.z, this.rayon);

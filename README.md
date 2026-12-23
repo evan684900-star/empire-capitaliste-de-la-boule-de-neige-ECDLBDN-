@@ -22,6 +22,7 @@ Sur Vercel, importe le dépôt : Vite est détecté automatiquement (`npm run bu
 | `neige.js` | grille de neige, traces et repousse |
 | `decor.js`, `affiches.js`, `effets.js` | jardin, propagande, particules |
 | `interface.js`, `textes.js` | affichage et slogans |
-| `controles.js`, `camera.js`, `sons.js`, `sauvegarde.js` | le reste du Plan |
+| `sons.js`, `sons/` | enregistrements en domaine public ([crédits](src/sons/CREDITS.md)) |
+| `controles.js`, `camera.js`, `sauvegarde.js` | le reste du Plan |
 
 En ajoutant un obstacle dans `decor.js`, laisse au moins 6 m de passage, sinon les plus grosses boules restent coincées.

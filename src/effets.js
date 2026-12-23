@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 import { textureHalo } from './affiches.js';
 
 const LUMIERES = ['#ff4a3d', '#ffd23f', '#5fe08a', '#5fbcff', '#ff8ae0', '#ffffff'].map((c) => new THREE.Color(c));
@@ -66,12 +67,14 @@ class Particules {
 export class Effets {
   constructor(scene, sons) {
     this.sons = sons;
-    this.poudre = new Particules(400);
+    this.poudre = new Particules(600);
     this.confettis = new Particules(700, { carre: true });
     this.feux = new Particules(2600, { additif: true });
     this.flocons = this.creerFlocons(1400);
     scene.add(this.poudre.objet, this.confettis.objet, this.feux.objet, this.flocons);
     this.blanc = new THREE.Color('#f4f8ff');
+    this.gris = new THREE.Color('#b9b3cc');
+    this.fumee = 0;
     this.fusees = [];
     this.reste = 0; this.prochain = 0;
   }
@@ -110,6 +113,23 @@ export class Effets {
     }
   }
 
+  /** Gerbe de neige au point d'impact. */
+  impact(x, z, diametre) {
+    const n = Math.min(60, 14 + diametre * 8), h = diametre * 0.5;
+    for (let i = 0; i < n; i++) {
+      const a = hasard(0, 6.283), v = hasard(0.5, 2.2 + diametre * 0.4);
+      this.poudre.emettre(x, hasard(0.1, h + 0.1), z, Math.cos(a) * v, hasard(0.5, 2.5), Math.sin(a) * v, this.blanc, hasard(0.12, 0.3) * (1 + diametre * 0.12), hasard(0.4, 0.9), 5, 1.4);
+    }
+  }
+
+  /** La neige accumulée sur les branches tombe d'un coup. */
+  neigeDuSapin({ x, z, r, h }) {
+    for (let i = 0; i < 70; i++) {
+      const a = hasard(0, 6.283), t = Math.random(), d = r * (1 - t) * hasard(0.6, 1.1);
+      this.poudre.emettre(x + Math.cos(a) * d, h * (0.25 + t * 0.7), z + Math.sin(a) * d, Math.cos(a) * 0.7, hasard(-0.5, 0.8), Math.sin(a) * 0.7, this.blanc, hasard(0.15, 0.36), hasard(0.8, 1.6), 3.2, 1);
+    }
+  }
+
   fete(x, y, z, force) {
     for (let i = 0; i < force; i++) {
       const a = hasard(0, 6.283), v = hasard(1, 5);
@@ -123,6 +143,14 @@ export class Effets {
   maj(dt, jeu, camera, hauteur) {
     const f = this.flocons.material.uniforms;
     f.temps.value += dt; f.hauteur.value = hauteur; f.oeil.value.copy(camera.cam.position);
+
+    // Fumée de la cheminée
+    this.fumee -= dt;
+    if (this.fumee <= 0) {
+      this.fumee = 0.28;
+      const c = CONFIG.maison;
+      this.poudre.emettre(c.x + 3, 7.4, c.z - 1, hasard(0.2, 0.6), 1.1, hasard(-0.2, 0.2), this.gris, hasard(0.8, 1.3), hasard(3, 4.5), -0.12, 0.15);
+    }
 
     if (this.reste > 0) {
       this.reste -= dt; this.prochain -= dt;
