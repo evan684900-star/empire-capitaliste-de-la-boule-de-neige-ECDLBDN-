@@ -32,7 +32,7 @@ export class Interface {
       const el = document.createElement('div');
       el.className = 'article';
       el.innerHTML = `<h3>${BOUTIQUE[type].nom}<span class="niveaux">${'<i></i>'.repeat(NIVEAU_MAX)}</span></h3>
-        <p class="slogan">${BOUTIQUE[type].slogan}</p><p class="effet"></p><button></button>`;
+        <p class="effet"></p><button></button>`;
       const bouton = el.querySelector('button');
       bouton.addEventListener('click', () => { actions.acheter(type); bouton.blur(); });
       $('articles').append(el);
@@ -68,15 +68,17 @@ export class Interface {
       this.argentAffiche = Math.abs(ecart) < 1 ? jeu.argent : this.argentAffiche + ecart * Math.min(1, dt * 9);
     }
     this.texte('argent', euros(Math.round(this.argentAffiche)));
-    this.texte('diametre', `${nb(jeu.diametre, 2)} m`);
-    this.texte('maximum', `max ${nb(jeu.max, 0, 1)} m`);
+    this.texte('diametre', nb(jeu.diametre, 2));
+    this.texte('maximum', `/ ${nb(jeu.max, 0, 1)}\u00a0m`);
     $('jauge').style.transform = `scaleX(${(jeu.diametre / jeu.max).toFixed(3)})`;
 
     const { x, z } = CONFIG.stand.zone;
     const angle = lacet - Math.atan2(x - jeu.x, z - jeu.z);
     $('fleche').firstElementChild.style.transform = `rotate(${angle.toFixed(3)}rad)`;
     const d = Math.max(0, jeu.distanceStand - CONFIG.stand.zone.rayon);
-    this.texte('distance', d < 0.5 ? 'Tu es au stand' : `Stand à ${nb(Math.ceil(d))} m`);
+    this.texte('distance', d < 0.5 ? '' : `${nb(Math.ceil(d))} m`);
+
+    $('fleche').style.opacity = jeu.boutique ? 0 : 1; // au stand, elle ne sert plus
 
     const alerte = jeu.auMax ? MESSAGE_MAX : '';
     if (alerte !== this.alerte) { this.alerte = alerte; $('alerte').hidden = !alerte; $('alerte').textContent = alerte; }
@@ -90,16 +92,17 @@ export class Interface {
       const n = jeu.niveaux[type], el = this.articles[type], cout = coutSuivant(type, n);
       el.querySelectorAll('.niveaux i').forEach((p, i) => p.classList.toggle('ok', i < n));
       const suite = cout === null ? EFFETS[type](n) : `${EFFETS[type](n)} → ${EFFETS[type](n + 1)}`;
-      el.querySelector('.effet').innerHTML = `<span>${BOUTIQUE[type].effet} : </span>${suite}`;
+      el.querySelector('.effet').textContent = suite;
       const b = el.querySelector('button'), manque = cout === null ? 0 : cout - jeu.argent;
-      b.innerHTML = cout === null ? 'Complet' : manque > 0 ? `${euros(cout)}<small>manque ${euros(manque)}</small>` : `${euros(cout)}<small>Acheter</small>`;
+      b.innerHTML = cout === null ? 'Complet' : manque > 0 ? `${euros(cout)}` : `${euros(cout)}`;
       b.setAttribute('aria-disabled', cout === null || manque > 0);
-      b.setAttribute('aria-label', cout === null ? `${BOUTIQUE[type].nom} : complet` : `Acheter ${BOUTIQUE[type].nom}, ${euros(cout)}`);
+      b.setAttribute('aria-label', cout === null ? `${BOUTIQUE[type].nom} : complet` : `Acheter ${BOUTIQUE[type].nom}, ${euros(cout)}. ${BOUTIQUE[type].effet}`);
     }
   }
 
   achat(type, jeu) {
     this.boutique(true, jeu);
+    this.annoncer(BOUTIQUE[type].slogan);
     const el = this.articles[type];
     el.classList.remove('achete'); void el.offsetWidth; el.classList.add('achete');
   }
