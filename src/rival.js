@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 
-const R = CONFIG.rival, S = CONFIG.stand, DEMI = CONFIG.jardin.taille / 2;
+const R = CONFIG.rival, S = CONFIG.stand;
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 const hasard = (a, b) => a + Math.random() * (b - a);
 
@@ -32,7 +32,7 @@ export class Rival {
 
   choisirBut(jeu, loin = 0) {
     for (let i = 0; i < 30; i++) {
-      const x = hasard(-1, 1) * (DEMI - 4), z = hasard(-1, 1) * (DEMI - 4);
+      const x = hasard(-1, 1) * (jeu.demi - 4), z = hasard(-1, 1) * (jeu.demi - 4);
       if (this.libre(x, z) && Math.hypot(x - jeu.x, z - jeu.z) > loin) return { x, z };
     }
     return { x: 0, z: 10 };
@@ -69,8 +69,8 @@ export class Rival {
       const dx = this.x - o.x, dz = this.z - o.z, d = Math.hypot(dx, dz) || 1e-4, min = r + o.r;
       if (d < min) { this.x = o.x + (dx / d) * min; this.z = o.z + (dz / d) * min; }
     }
-    this.x = borne(this.x, r - DEMI, DEMI - r);
-    this.z = borne(this.z, r - DEMI, DEMI - r);
+    this.x = borne(this.x, r - jeu.demi, jeu.demi - r);
+    this.z = borne(this.z, r - jeu.demi, jeu.demi - r);
     this.dx = this.x - ax; this.dz = this.z - az;
 
     const ecart = fuite ? 0.05 : this.rayon + CONFIG.joueur.rayon + 0.42 * Math.max(0, 1 - this.diametre);
@@ -79,9 +79,9 @@ export class Rival {
     if (fuite) return;
 
     const distance = Math.hypot(this.dx, this.dz);
-    const max = borne(jeu.max * R.tailleRelative, 0.45, R.tailleMax);
+    const max = borne(jeu.max * R.tailleRelative, 0.45, jeu.fini ? R.tailleMaxActe2 : R.tailleMax);
     if (this.diametre < max) {
-      this.diametre += R.croissance * distance * this.neige.fraicheur(this.x, this.z, Math.sin(this.cap), Math.cos(this.cap), this.rayon);
+      this.diametre += (R.croissance / (1 + CONFIG.boule.frein * this.diametre)) * (jeu.fini ? 3 : 1) * distance * this.neige.fraicheur(this.x, this.z, Math.sin(this.cap), Math.cos(this.cap), this.rayon);
     }
     this.neige.vider(this.x, this.z, this.rayon);
     this.bloque = distance < this.vitesse * dt * 0.4 ? (this.bloque ?? 0) + dt : 0;
@@ -107,7 +107,7 @@ export class Rival {
     const min = this.rayon + jeu.rayon;
     this.x = jeu.x + (dx / d) * min;
     this.z = jeu.z + (dz / d) * min;
-    this.but = { x: borne(this.x + (dx / d) * 12, -DEMI + 4, DEMI - 4), z: borne(this.z + (dz / d) * 12, -DEMI + 4, DEMI - 4) };
+    this.but = { x: borne(this.x + (dx / d) * 12, 4 - jeu.demi, jeu.demi - 4), z: borne(this.z + (dz / d) * 12, 4 - jeu.demi, jeu.demi - 4) };
     if (jeu.temps - this.dernierRefus > 12) { this.dernierRefus = jeu.temps; this.ev.tropGros?.(); }
   }
 }

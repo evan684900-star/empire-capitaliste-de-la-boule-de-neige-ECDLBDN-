@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { TYPES, NIVEAU_MAX, tailleMax, croissance, vitesse, coutSuivant } from './economie.js';
 import { texteMission } from './missions.js';
-import { BOUTIQUE, MESSAGE_MAX, MESSAGE_REFUS, MESSAGES_TRESOR, MESSAGES_VENTE } from './textes.js';
+import { BOUTIQUE, FINS, MESSAGES_PROIE, MESSAGE_MAX, MESSAGE_REFUS, MESSAGES_TRESOR, MESSAGES_VENTE } from './textes.js';
 
 const $ = (id) => document.getElementById(id);
 const nb = (v, min = 0, max = min) => v.toLocaleString('fr-FR', { minimumFractionDigits: min, maximumFractionDigits: max });
@@ -101,12 +101,12 @@ export class Interface {
     document.body.classList.toggle('boutique-ouverte', ouverte);
     if (!ouverte) return;
     for (const type of TYPES) {
-      const n = jeu.niveaux[type], el = this.articles[type], cout = coutSuivant(type, n);
-      el.querySelectorAll('.niveaux i').forEach((p, i) => p.classList.toggle('ok', i < n));
+      const n = jeu.niveaux[type], el = this.articles[type], cout = n < jeu.plafond ? coutSuivant(type, n) : null;
+      el.querySelectorAll('.niveaux i').forEach((p, i) => { p.classList.toggle('ok', i < n); p.hidden = i >= jeu.plafond; });
       const suite = cout === null ? EFFETS[type](n) : `${EFFETS[type](n).split('\u00a0')[0]} → ${EFFETS[type](n + 1)}`;
       el.querySelector('.effet').textContent = suite;
       const b = el.querySelector('button'), manque = cout === null ? 0 : cout - jeu.argent;
-      b.innerHTML = cout === null ? 'Complet' : manque > 0 ? `${euros(cout)}` : `${euros(cout)}`;
+      b.textContent = cout === null ? 'Complet' : euros(cout);
       b.setAttribute('aria-disabled', cout === null || manque > 0);
       b.setAttribute('aria-label', cout === null ? `${BOUTIQUE[type].nom} : complet` : `Acheter ${BOUTIQUE[type].nom}, ${euros(cout)}. ${BOUTIQUE[type].effet}`);
     }
@@ -140,19 +140,21 @@ export class Interface {
       if (p) { p.style.opacity = 0; this.minuterie = setTimeout(() => p.remove(), 400); }
     }, Math.max(0, duree - (performance.now() - this.actuelle.debut)));
   }
+  /** Passe devant toute la file. */
+  annoncerDabord(texte, titre) { this.file.unshift({ texte, titre, importante: true, duree: 5500 }); }
   /** Menu, photo, écran de fin : les annonces attendent. */
   suspendre(oui) {
     this.suspendu = oui;
     if (oui) { clearTimeout(this.minuterie); this.actuelle = null; $('annonces').replaceChildren(); } else if (!this.actuelle && this.file.length) this.afficher(this.file.shift());
   }
 
-  afficher({ texte, titre, importante }) {
+  afficher({ texte, titre, importante, duree = 2400 }) {
     this.actuelle = { importante, debut: performance.now() };
     const p = document.createElement('p');
     if (titre) { const b = document.createElement('b'); b.textContent = titre; p.append(b); }
     p.append(texte);
     $('annonces').replaceChildren(p);
-    this.programmer(this.file.length ? 2400 : 4200);
+    this.programmer(this.file.length ? duree : Math.max(duree, 4200));
   }
 
   vente(prix) {
@@ -193,9 +195,18 @@ export class Interface {
     this.annoncer(MESSAGES_TRESOR[type], `+${nb(bonus * 100)}\u00a0%`);
   }
 
-  /** ancien : meilleur temps avant cette partie, 0 s'il n'y en a pas. */
-  fin(jeu, ancien) {
+  proie(genre, bonus) {
+    if (this.vus.has(genre)) return;
+    this.vus.add(genre);
+    this.annoncer(MESSAGES_PROIE[genre], `+${nb(bonus * 100)}\u00a0%`);
+  }
+
+  /** quoi : « victoire » (6 m) ou « empire » (20 m) ; ancien : meilleur temps avant cette partie, 0 s'il n'y en a pas. */
+  fin(jeu, quoi, ancien) {
     $('fin').hidden = false;
+    $('fin-bilan').textContent = FINS[quoi].bilan;
+    $('fin-titre').textContent = FINS[quoi].titre;
+    $('continuer').textContent = FINS[quoi].bouton;
     $('fin-temps').textContent = duree(jeu.temps);
     $('fin-record').hidden = !ancien;
     if (ancien) $('fin-record').textContent = jeu.temps < ancien ? 'Nouveau record !' : `Record : ${duree(ancien)}`;

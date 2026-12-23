@@ -76,6 +76,17 @@ export function textureEnseigne() {
   return texture(c);
 }
 
+/** Plaque de bâtiment : un titre, une précision mesquine. */
+export function texturePlaque(titre, detail) {
+  const [c, g] = toile(1024, 200);
+  g.fillStyle = FONCE; g.fillRect(0, 0, 1024, 200);
+  g.strokeStyle = OR; g.lineWidth = 10; g.strokeRect(9, 9, 1006, 182);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  ligne(g, titre, 512, 80, 900, 92, OR);
+  ligne(g, detail, 512, 156, 900, 38, CREME);
+  return texture(c);
+}
+
 /** Halo doux pour les ampoules et les particules. */
 export function textureHalo() {
   const [c, g] = toile(64, 64);

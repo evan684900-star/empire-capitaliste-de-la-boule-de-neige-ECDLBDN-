@@ -35,6 +35,7 @@ export class Carriere {
     if (e === 'vente') { s.ventes++; v.duree = this.jeu.temps - this.debut; v.chocs = this.chocs; v.temps = this.jeu.temps; this.nouvelleBoule(); }
     if (e === 'ramasse') { s.objets++; if (v.type === 'bonhomme') this.bonshommes++; v.bonshommes = this.bonshommes; }
     if (e === 'choc') { this.chocs++; if (v.sapin) s.sapins++; }
+    if (e === 'avale') { if (v.genre === 'sapin') s.foret++; if (v.genre === 'maison') s.maisons++; }
     if (e === 'absorbe') s.absorptions++;
     if (e === 'distance') { s.distance += v.d; this.repos = 0; }
     if (e === 'photo') s.photos++;

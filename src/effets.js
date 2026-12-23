@@ -76,6 +76,7 @@ export class Effets {
     this.blanc = new THREE.Color('#f4f8ff');
     this.gris = new THREE.Color('#b9b3cc');
     this.fumee = 0;
+    this.cheminee = true; // éteinte quand la maison est avalée
     this.tempete = 0;
     this.fusees = [];
     this.reste = 0; this.prochain = 0;
@@ -152,10 +153,10 @@ export class Effets {
 
     // Fumée de la cheminée
     this.fumee -= dt;
-    if (this.fumee <= 0) {
+    if (this.fumee <= 0 && this.cheminee) {
       this.fumee = 0.28;
       const c = CONFIG.maison;
-      this.poudre.emettre(c.x + 3, 7.4, c.z - 1, hasard(0.2, 0.6), 1.1, hasard(-0.2, 0.2), this.gris, hasard(0.8, 1.3), hasard(3, 4.5), -0.12, 0.15);
+      this.poudre.emettre(c.x + 3, 7.7, c.z - 1, hasard(0.2, 0.6), 1.1, hasard(-0.2, 0.2), this.gris, hasard(0.8, 1.3), hasard(3, 4.5), -0.12, 0.15);
     }
 
     if (this.reste > 0) {

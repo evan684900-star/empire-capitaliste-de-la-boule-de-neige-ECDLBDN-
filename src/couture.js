@@ -56,8 +56,9 @@ export class Couture extends Assemblage {
     for (const [q, r] of [[points[0], r0], [points.at(-1), r1]]) if (r > 0.004) this.sphere(r, couleur, ...q, undefined, 1);
     return this;
   }
-  /** Couronne de touffes : ourlet, col ou poignet en fourrure. */
+  /** Couronne de touffes sur un boudin : ourlet, col ou poignet en fourrure. */
   fourrure(rayon, epais, couleur, y, n = 16, z = 0) {
+    if (n >= 12) { this.ajouter(new THREE.TorusGeometry(rayon, epais * 0.82, 8, 28), couleur, { p: [0, y, z], r: [Math.PI / 2, 0, 0] }); n = Math.round(n * 1.5); epais *= 0.72; rayon += epais * 0.45; }
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2, d = 1 + 0.12 * Math.sin(i * 2.4);
       this.sphere(epais * d, couleur, Math.cos(a) * rayon, y + Math.sin(i * 1.7) * epais * 0.12, z + Math.sin(a) * rayon, undefined, 1);
@@ -92,7 +93,7 @@ export class Couture extends Assemblage {
       g.computeVertexNormals();
       return g;
     };
-    return this.ajouter(face(0, true), couleur).ajouter(face(0.012, false), doublure);
+    return this.ajouter(face(0, false), couleur).ajouter(face(0.012, true), doublure);
   }
 
   /** Transforme tout ce qui a été posé depuis la partie n° « debut ». */
@@ -111,7 +112,8 @@ export function etoffe(options = {}) {
         float bordP = pow(1. - clamp(dot(normal, vueP), 0., 1.), 3.);
         outgoingLight += (diffuseColor.rgb * .55 + vec3(.06, .07, .11)) * bordP * smoothstep(-.5, .6, normal.y);
         float refletP = pow(max(dot(normal, normalize(vueP + vec3(-.35, .8, .35))), 0.), 38.);
-        outgoingLight += vec3(1., .95, .85) * refletP * vLustre * .55;
+        outgoingLight += vec3(1., .95, .85) * refletP * min(vLustre, 1.) * .55;
+        if (vLustre > 1.5) outgoingLight = diffuseColor.rgb * vLustre; // vitres, lanternes : elles brillent seules
         #include <opaque_fragment>`);
   };
   return m;

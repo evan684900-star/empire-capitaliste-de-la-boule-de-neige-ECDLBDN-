@@ -5,8 +5,9 @@ const C = CONFIG.camera;
 
 export class CameraSuiveuse {
   constructor() {
-    this.cam = new THREE.PerspectiveCamera(C.champ, 1, 0.1, 400);
+    this.cam = new THREE.PerspectiveCamera(C.champ, 1, 0.15, 620);
     this.pos = new THREE.Vector3();
+    this.demi = CONFIG.jardin.taille / 2;
     this.secousse = 0;
     this.envol = 0;
     this.libre = 0; // secondes pendant lesquelles la souris garde la main
@@ -65,7 +66,7 @@ export class CameraSuiveuse {
 
   /** Angle le plus dégagé (et le mieux éclairé) autour du point pour y placer la caméra. */
   angleLibre(x, z, distance, prefere, obstacles) {
-    const demi = CONFIG.jardin.taille / 2;
+    const demi = this.demi;
     let mieux = prefere, note = -Infinity;
     for (let i = 0; i < 24; i++) {
       const a = prefere + (i / 24) * Math.PI * 2;

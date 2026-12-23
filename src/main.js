@@ -16,7 +16,7 @@ import { Tresors } from './tresors.js';
 import { Peuple } from './peuple.js';
 import { Rival } from './rival.js';
 import { Decrets } from './decrets.js';
-import { MESSAGE_STATUE, RIVAL, DECRETS } from './textes.js';
+import { ACTE2, RIVAL, DECRETS } from './textes.js';
 import { Image } from './image.js';
 import { Sons } from './sons.js';
 import { charger, enregistrer } from './sauvegarde.js';
@@ -50,21 +50,23 @@ const v = new THREE.Vector3();
 
 const jeu = new Jeu(neige, decor.obstacles, {
   vente(vendue) {
-    const { x, z, diametre, prix, victoire, premiereVictoire } = vendue;
+    const { x, z, diametre, prix, victoire, premiereVictoire, empire, premierEmpire } = vendue, finale = premierEmpire ? 'empire' : premiereVictoire ? 'victoire' : null;
     v.set(x, diametre / 2, z).project(camera.cam);
     ui.billets({ x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }, prix);
     effets.fete(x, diametre * 0.6, z, Math.round(25 + diametre * 24));
     tresors.vider();
     peuple.acclamer(victoire ? 25 : 0.6 + diametre * 0.35);
     boule.apparaitre();
-    bonhomme.reagir('joie', victoire ? 4 : 1.2);
-    sons.vente(prix, victoire);
-    navigator.vibrate?.(victoire ? [60, 60, 60, 60, 200] : 40);
-    if (victoire) { effets.artifice(premiereVictoire ? 60 : 7); sons.noel(premiereVictoire); }
-    if (!premiereVictoire) ui.vente(prix);
+    bonhomme.reagir('joie', finale ? 4 : 1.2);
+    decor.applaudir(finale ? 8 : 1.6);
+    sons.vente(prix, Boolean(finale));
+    navigator.vibrate?.(finale ? [60, 60, 60, 60, 200] : 40);
+    if (finale || empire || (victoire && diametre >= jeu.max - 0.01)) { effets.artifice(finale ? 60 : 7); if (finale || empire) sons.noel(Boolean(finale)); }
+    if (!finale) ui.vente(prix);
     carriere.noter('vente', { ...vendue, bourse: decrets.actuel === 'bourse' });
     ui.boutique(jeu.boutique, jeu); // une prime a pu tomber
-    if (premiereVictoire) { etat = 'fin'; controles.relacher(); ui.fin(jeu, record); record = record ? Math.min(record, jeu.temps) : jeu.temps; }
+    if (finale) { etat = 'fin'; controles.relacher(); ui.fin(jeu, finale, premiereVictoire ? record : 0); suite = premiereVictoire; }
+    if (premiereVictoire) record = record ? Math.min(record, jeu.temps) : jeu.temps;
     sauver();
   },
   refus() { ui.refus(); carriere.noter('refus'); },
@@ -85,6 +87,20 @@ const jeu = new Jeu(neige, decor.obstacles, {
     ui.tresor(o.type, bonus);
     carriere.noter('ramasse', { type: o.type });
   },
+  avale(p) {
+    decor.retirer(p);
+    tresors.collerProie(p, boule.mesh);
+    sons.choc(Math.min(jeu.diametre, 2 + p.r));
+    sons.ramasser('cadeau', tresors.colles.length);
+    camera.secouer(Math.min(6, p.r * 0.8));
+    effets.impact(p.x, p.z, 2 + p.r);
+    if (p.genre === 'sapin') effets.neigeDuSapin(p.cache);
+    if (p.r > 4) { effets.fete(p.x, 3, p.z, 60); peuple.acclamer(2); bonhomme.reagir('joie', 1); }
+    if (p === cheminee) effets.cheminee = false;
+    ui.proie(p.genre, p.bonus);
+    carriere.noter('avale', { genre: p.genre });
+  },
+  rend(p) { decor.rebatir(p); if (p === cheminee) effets.cheminee = true; },
   boutique(ouverte) { ui.boutique(ouverte, jeu); },
   achat(type, ok) {
     if (!ok) return sons.refus();
@@ -93,8 +109,16 @@ const jeu = new Jeu(neige, decor.obstacles, {
     carriere.noter('achat');
     sauver();
   },
-});
-decor.statue(sauvegarde.fini);
+}, decor.proies);
+const cheminee = decor.proies.find((p) => p.genre === 'maison');
+let suite = false; // la première victoire vient d'être fêtée : l'Acte II s'ouvre au clic
+/** Agrandit (ou referme) le monde autour du joueur. */
+function acte2(oui, tenue, anime) {
+  decor.acte2(oui, tenue, anime);
+  neige.dimensionner(oui);
+  peuple.placer(jeu.demi);
+  camera.demi = jeu.demi;
+}
 jeu.reinitialiser(sauvegarde);
 decor.fixerHeure(jeu);
 
@@ -113,6 +137,7 @@ const carriere = new Carriere(jeu, sauvegarde.carriere, {
   },
 });
 const bonhomme = new Bonhomme(carriere.tenue);
+acte2(jeu.fini, carriere.tenue);
 scene.add(neige.sol, boule.mesh, bonhomme.groupe);
 
 // --- Le concurrent
@@ -222,10 +247,10 @@ const ui = new Interface({
   pause() { etat = 'pause'; controles.relacher(); },
   reprendre() { etat = 'jeu'; },
   recommencer() {
-    decor.statue(false);
     rival.reinitialiser();
     decrets.reinitialiser();
     jeu.reinitialiser();
+    acte2(false);
     carriere.recommencer();
     tresors.vider();
     neige.remplir();
@@ -235,7 +260,7 @@ const ui = new Interface({
     ui.boutique(false, jeu);
     sauver();
   },
-  continuer() { etat = 'jeu'; effets.arreter(); sons.finNoel(); ui.fermerFin(); ui.boutique(jeu.boutique, jeu); decor.statue(true); ui.annoncer(MESSAGE_STATUE); },
+  continuer() { if (suite) ui.annoncerDabord(ACTE2.texte, ACTE2.titre); etat = 'jeu'; effets.arreter(); sons.finNoel(); ui.fermerFin(); ui.boutique(jeu.boutique, jeu); if (suite) { suite = false; acte2(true, carriere.tenue, true); peuple.acclamer(6); sons.choc(6); camera.secouer(5); jeu.semer(); } },
 });
 if (sauvegarde.temps > 1) document.getElementById('jouer').textContent = 'Reprendre la lutte';
 ui.son(sons.actif);
@@ -336,4 +361,4 @@ image.rendu.setAnimationLoop((t) => {
 });
 
 // Accès pour les tests, retiré du build de production.
-if (import.meta.env.DEV) window.__jeu = { jeu, neige, camera, image, rendu: image.rendu, tresors, peuple, rival, decrets, decor, effets, sons, carriere, menu, photo, bonhomme, ui, get etat() { return etat; } };
+if (import.meta.env.DEV) window.__jeu = { jeu, boule, neige, camera, image, rendu: image.rendu, tresors, peuple, rival, decrets, decor, effets, sons, carriere, menu, photo, bonhomme, ui, get etat() { return etat; } };

@@ -1,36 +1,16 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { Assemblage, MAT } from './formes.js';
+import { Charpente, MATIERE, OR, ROUGE } from './charpente.js';
+import { bonbon, cadeau, bonhommeDeNeige } from './nature.js';
 
 const FORMES = {
-  bonbon() {
-    const f = new Assemblage(), n = 7;
-    for (let i = 0; i < n; i++) f.cylindre(0.05, 0.05, 0.09, i % 2 ? '#fff5de' : '#d11f2a', 0, 0.045 + i * 0.09, 0, undefined, 7);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 5) * Math.PI;
-      f.sphere(0.055, i % 2 ? '#d11f2a' : '#fff5de', 0.12 - Math.cos(a) * 0.12, 0.62 + Math.sin(a) * 0.12, 0, undefined, 1);
-    }
-    return f;
-  },
-  cadeau() {
-    const f = new Assemblage();
-    f.boite(0.55, 0.5, 0.55, '#3d63b8', 0, 0.25, 0).boite(0.57, 0.52, 0.11, '#f5bf3d', 0, 0.25, 0).boite(0.11, 0.52, 0.57, '#f5bf3d', 0, 0.25, 0);
-    return f.sphere(0.09, '#f5bf3d', -0.08, 0.56, 0, undefined, 1).sphere(0.09, '#f5bf3d', 0.08, 0.56, 0, undefined, 1);
-  },
-  chapeau() { // souvenir d'un concurrent absorbé
-    return new Assemblage().cylindre(0.36, 0.36, 0.05, '#1c1726', 0, 0.05, 0, undefined, 14).cylindre(0.25, 0.22, 0.5, '#1c1726', 0, 0.32, 0, undefined, 14)
-      .cylindre(0.235, 0.23, 0.1, '#b3161b', 0, 0.13, 0, undefined, 14);
-  },
-  bonhomme() {
-    const f = new Assemblage(), noir = '#231c2e';
-    f.sphere(0.46, '#ffffff', 0, 0.4, 0, undefined, 1).sphere(0.32, '#ffffff', 0, 0.98, 0, undefined, 1).sphere(0.23, '#ffffff', 0, 1.42, 0, undefined, 1);
-    f.cylindre(0, 0.05, 0.3, '#f0812b', 0, 1.42, 0.34, [Math.PI / 2, 0, 0], 6).cylindre(0.25, 0.27, 0.1, '#2f7d4b', 0, 1.22, 0, undefined, 10);
-    f.sphere(0.035, noir, 0.08, 1.5, 0.2, undefined, 1).sphere(0.035, noir, -0.08, 1.5, 0.2, undefined, 1);
-    f.cylindre(0.02, 0.21, 0.32, '#d11f2a', 0, 1.72, 0, undefined, 9);
-    for (const s of [-1, 1]) f.cylindre(0.02, 0.03, 0.6, '#7a4a2b', s * 0.5, 1.1, 0, [0, 0, -s * 1.1], 5);
-    return f;
-  },
+  bonbon: () => bonbon(),
+  cadeau: () => cadeau(new Charpente(), 0.55, '#3d63b8', OR, 0, 0, 0),
+  chapeau: () => new Charpente() // souvenir d'un concurrent absorbé
+    .tour([[0, 0], [0.36, 0.02], [0.4, 0.07], [0.38, 0.09], [0.25, 0.05], [0.22, 0.1], [0.22, 0.32], [0.27, 0.58], [0.25, 0.6], [0, 0.6]], '#1c1726').cylindre(0.235, 0.235, 0.1, ROUGE, 0, 0.15, 0, undefined, 20),
+  bonhomme() { const f = bonhommeDeNeige(null); return f.replacer(0, new THREE.Matrix4().makeScale(0.62, 0.62, 0.62)); },
 };
+const COLLES_MAX = 70;
 
 /** Affichage des objets du jardin, au sol ou collés sur la boule. Les règles sont dans jeu.js. */
 export class Tresors {
@@ -46,21 +26,31 @@ export class Tresors {
   }
 
   creer(type) {
-    const m = new THREE.Mesh(this.geos[type], MAT.opaque);
+    const m = new THREE.Mesh(this.geos[type], MATIERE.opaque);
     m.castShadow = m.receiveShadow = true;
     return m;
   }
 
   /** Plante l'objet dans la boule, à l'endroit du contact. */
-  coller(o, boule) {
-    const m = this.creer(o.type);
+  coller(o, boule) { this.planter(this.creer(o.type), o, boule, 0.9); }
+  /** Une copie de ce que la boule vient d'avaler, un peu tassée par le choc. */
+  collerProie(p, boule) {
+    const m = p.mesh.clone();
+    m.visible = true; m.material = MATIERE.opaque;
+    for (const enfant of m.children) enfant.visible = true;
+    m.scale.setScalar(p.echelle * (p.r > 3 ? 0.62 : 0.8));
+    this.planter(m, p, boule, p.r > 3 ? 0.8 : 0.9);
+  }
+  planter(m, o, boule, enfonce) {
+    m.position.set(0, 0, 0);
     this.q.copy(boule.quaternion).invert();
     const direction = new THREE.Vector3(o.x - boule.position.x, 0, o.z - boule.position.z).normalize();
     direction.y = -0.25;
     direction.normalize().applyQuaternion(this.q);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
     this.boule.add(m);
-    this.colles.push({ m, direction });
+    this.colles.push({ m, direction, enfonce });
+    if (this.colles.length > COLLES_MAX) this.boule.remove(this.colles.shift().m);
   }
 
   vider() {
@@ -84,6 +74,6 @@ export class Tresors {
     this.boule.position.copy(boule.position);
     this.boule.quaternion.copy(boule.quaternion);
     // La neige recouvre peu à peu le pied des objets quand la boule grossit.
-    for (const c of this.colles) c.m.position.copy(c.direction).multiplyScalar(jeu.rayon * 0.9);
+    for (const c of this.colles) c.m.position.copy(c.direction).multiplyScalar(jeu.rayon * c.enfonce);
   }
 }

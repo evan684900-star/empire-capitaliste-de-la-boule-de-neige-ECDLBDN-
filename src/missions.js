@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { prixBoule, tailleMax, croissance, vitesse } from './economie.js';
+import { prixBoule, tailleMax, distancePour, vitesse } from './economie.js';
 
 const M = CONFIG.missions;
 const hasard = (a, b) => a + Math.random() * (b - a);
@@ -7,7 +7,7 @@ const entier = (a, b) => Math.floor(hasard(a, b + 1));
 const m = (v) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}\u00a0m`;
 const dixieme = (v) => Math.round(v * 10) / 10;
 /** Montant rond : 10, 45, 380, 1 250… */
-function rond(v) { const p = v < 100 ? 5 : v < 1000 ? 10 : 50; return Math.max(M.recompenseMin, Math.round(v / p) * p); }
+function rond(v) { const p = v < 100 ? 5 : v < 1000 ? 10 : v < 10000 ? 50 : 500; return Math.max(M.recompenseMin, Math.round(v / p) * p); }
 
 /**
  * creer(niveaux) → { but, … } ; suivre(mission, evenement, donnees) → progression gagnée ;
@@ -24,7 +24,7 @@ export const TYPES_MISSION = {
     coef: 1.3,
     creer(n) {
       const d = dixieme(tailleMax(n.force) * hasard(0.6, 0.8));
-      const ideal = (d - CONFIG.boule.diametreDepart) / croissance(n.pelle) / vitesse(n.bottes);
+      const ideal = distancePour(d, n.pelle) / vitesse(n.bottes);
       return { but: 1, d, s: Math.ceil((ideal * M.margeChrono + 14) / 5) * 5 };
     },
     texte: (x) => `Livre NOTRE boule à ${m(x.d)} en moins de ${x.s}\u00a0s`,
@@ -59,7 +59,7 @@ export const TYPES_MISSION = {
     coef: 0.7,
     creer: () => ({ but: entier(2, 4) }),
     texte: (x) => `Secoue ${x.but} sapins improductifs`,
-    suivre: (x, e, v) => e === 'choc' && v.sapin,
+    suivre: (x, e, v) => (e === 'choc' && v.sapin) || (e === 'avale' && v.genre === 'sapin'),
   },
   bonus: {
     coef: 1.2, force: 1,
@@ -72,6 +72,18 @@ export const TYPES_MISSION = {
     creer: () => ({ but: 1 }),
     texte: () => 'Absorbe le concurrent',
     suivre: (x, e) => e === 'absorbe',
+  },
+  expropriation: {
+    coef: 1.1, force: 6,
+    creer: () => ({ but: entier(4, 10) * 2 }),
+    texte: (x) => `Exproprie ${x.but} choses pour NOTRE boule`,
+    suivre: (x, e) => e === 'avale',
+  },
+  immobilier: {
+    coef: 1.3, force: 7,
+    creer: () => ({ but: entier(2, 4) }),
+    texte: (x) => `Rase ${x.but} maisons. Pour le bien commun`,
+    suivre: (x, e, v) => e === 'avale' && v.genre === 'maison',
   },
   bourse: {
     coef: 1.2, force: 1,

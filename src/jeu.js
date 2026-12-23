@@ -1,8 +1,7 @@
 import { CONFIG } from './config.js';
-import { TYPES, NIVEAU_MAX, prixBoule, tailleMax, croissance, vitesse, coutSuivant } from './economie.js';
+import { TYPES, NIVEAU_MAX, NIVEAUX_ACTE1, prixBoule, tailleMax, croissance, vitesse, coutSuivant } from './economie.js';
 
-const { boule: B, joueur: J, stand: S, jardin, depart, victoire, tresors: T } = CONFIG;
-const DEMI = jardin.taille / 2;
+const { boule: B, joueur: J, stand: S, jardin, depart, victoire, acte2, tresors: T } = CONFIG;
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 const ecartAngle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -11,11 +10,13 @@ export class Jeu {
   /**
    * @param neige grille { fraicheur(x, z, dx, dz, rayon), vider(x, z, rayon) }
    * @param obstacles cercles { x, z, r }
-   * @param ev rappels { vente, max, refus, boutique, achat, choc, ramasse }
+   * @param ev rappels { vente, max, refus, boutique, achat, choc, ramasse, avale, rend }
+   * @param proies ce que la boule peut avaler à l'Acte II : { x, z, tailleMin, bonus, obstacles }
    */
-  constructor(neige, obstacles, ev = {}) {
+  constructor(neige, obstacles, ev = {}, proies = []) {
     this.neige = neige;
     this.obstacles = obstacles;
+    this.proies = proies;
     this.ev = ev;
     this.reinitialiser();
   }
@@ -25,7 +26,9 @@ export class Jeu {
     this.niveaux = { force: 0, pelle: 0, bottes: 0, ...sauvegarde?.niveaux };
     this.temps = sauvegarde?.temps ?? 0;
     this.ventes = sauvegarde?.ventes ?? 0;
-    this.fini = sauvegarde?.fini ?? false;
+    this.fini = sauvegarde?.fini ?? false; // la boule de 6 m est vendue : Acte II
+    this.empire = sauvegarde?.empire ?? false; // celle de 20 m aussi
+    for (const p of this.proies) if (p.attente > 0) this.rendre(p);
     this.diametre = borne(sauvegarde?.diametre ?? B.diametreDepart, B.diametreDepart, this.max);
     this.x = depart.x;
     this.z = depart.z;
@@ -46,6 +49,9 @@ export class Jeu {
 
   get rayon() { return this.diametre / 2; }
   get max() { return tailleMax(this.niveaux.force); }
+  get demi() { return (this.fini ? acte2.taille : jardin.taille) / 2; }
+  /** Dernier niveau d'amélioration ouvert à l'achat. */
+  get plafond() { return this.fini ? NIVEAU_MAX : NIVEAUX_ACTE1; }
   get distanceStand() { return Math.hypot(this.x - S.zone.x, this.z - S.zone.z); }
 
   /** Distance entre le centre de la boule et le bonhomme. */
@@ -67,12 +73,35 @@ export class Jeu {
   poser(o) {
     o.attente = 0;
     for (let essai = 0; essai < 40; essai++) {
-      o.x = (Math.random() * 2 - 1) * (DEMI - 3.5);
-      o.z = (Math.random() * 2 - 1) * (DEMI - 3.5);
+      o.x = (Math.random() * 2 - 1) * (this.demi - 3.5);
+      o.z = (Math.random() * 2 - 1) * (this.demi - 3.5);
       const libre = Math.hypot(o.x - S.zone.x, o.z - S.zone.z) > 6.5 && Math.hypot(o.x - this.x, o.z - this.z) > this.rayon + 3
         && this.obstacles.every((b) => Math.hypot(o.x - b.x, o.z - b.z) > b.r + 1.5);
       if (libre) return;
     }
+  }
+
+  /** Acte II : tout ce qui est assez petit et touche la boule y reste collé. */
+  avaler(dt) {
+    if (!this.fini) return;
+    for (const p of this.proies) {
+      if (p.attente > 0) {
+        p.attente -= dt;
+        if (p.attente > 0) continue;
+        if (Math.hypot(p.x - this.x, p.z - this.z) < this.rayon + p.r + 9) p.attente = 1; // pas sous le nez du joueur
+        else this.rendre(p);
+      } else if (this.diametre >= p.tailleMin && p.obstacles.some((o) => Math.hypot(o.x - this.x, o.z - this.z) < this.rayon + o.r + 0.15)) {
+        p.attente = acte2.retour;
+        for (const o of p.obstacles) { o.vraiX = o.x; o.x = 1e6; } // hors du monde, le temps d'être reconstruit
+        this.bonus += p.bonus;
+        this.ev.avale?.(p);
+      }
+    }
+  }
+  rendre(p) {
+    p.attente = 0;
+    for (const o of p.obstacles) o.x = o.vraiX;
+    this.ev.rend?.(p);
   }
 
   ramasser(dt) {
@@ -86,8 +115,8 @@ export class Jeu {
         this.ev.ramasse?.(o, t.bonus);
       } else { // encore trop petite : la boule le pousse de côté
         const d = Math.sqrt(d2) || 1e-4;
-        o.x = borne(this.x + (dx / d) * min, 1 - DEMI, DEMI - 1);
-        o.z = borne(this.z + (dz / d) * min, 1 - DEMI, DEMI - 1);
+        o.x = borne(this.x + (dx / d) * min, 1 - this.demi, this.demi - 1);
+        o.z = borne(this.z + (dz / d) * min, 1 - this.demi, this.demi - 1);
       }
     }
   }
@@ -110,6 +139,7 @@ export class Jeu {
     const ax = this.x, az = this.z;
     this.x += Math.sin(this.cap) * this.vitesse * dt;
     this.z += Math.cos(this.cap) * this.vitesse * dt;
+    this.avaler(dt);
     this.collisions();
     this.dx = this.x - ax;
     this.dz = this.z - az;
@@ -130,13 +160,13 @@ export class Jeu {
 
   collisions() {
     for (let i = 0; i < 4; i++) {
-      this.x = borne(this.x, -DEMI + this.rayon, DEMI - this.rayon);
-      this.z = borne(this.z, -DEMI + this.rayon, DEMI - this.rayon);
+      this.x = borne(this.x, -this.demi + this.rayon, this.demi - this.rayon);
+      this.z = borne(this.z, -this.demi + this.rayon, this.demi - this.rayon);
       let touche = this.repousser(this.x, this.z, this.rayon);
       this.placerJoueur();
       // Le bonhomme et la boule sont solidaires : ce qui repousse l'un repousse l'autre.
-      const px = borne(this.jx, -DEMI + J.rayon, DEMI - J.rayon) - this.jx;
-      const pz = borne(this.jz, -DEMI + J.rayon, DEMI - J.rayon) - this.jz;
+      const px = borne(this.jx, -this.demi + J.rayon, this.demi - J.rayon) - this.jx;
+      const pz = borne(this.jz, -this.demi + J.rayon, this.demi - J.rayon) - this.jz;
       if (px || pz) { this.x += px; this.z += pz; this.placerJoueur(); touche = true; }
       if (this.repousser(this.jx, this.jz, J.rayon)) { this.placerJoueur(); touche = true; }
       if (!touche) break;
@@ -162,7 +192,7 @@ export class Jeu {
     this.fraicheur = 0;
     if (distance > 1e-5) {
       this.fraicheur = this.neige.fraicheur(this.x, this.z, Math.sin(this.cap), Math.cos(this.cap), this.rayon);
-      this.diametre = Math.min(this.max, this.diametre + croissance(this.niveaux.pelle) * distance * this.fraicheur);
+      this.diametre = Math.min(this.max, this.diametre + croissance(this.niveaux.pelle, this.diametre) * distance * this.fraicheur);
     }
     const auMax = this.diametre >= this.max - 1e-6;
     if (auMax && !this.auMax) this.ev.max?.();
@@ -187,12 +217,17 @@ export class Jeu {
     const vendue = { x: this.x, z: this.z, diametre: this.diametre, bonus: this.bonus, prix: prixBoule(this.diametre, this.bonus) * this.facteur };
     vendue.victoire = this.diametre >= victoire.diametre - 1e-6;
     vendue.premiereVictoire = vendue.victoire && !this.fini;
+    vendue.empire = this.diametre >= acte2.victoire - 1e-6;
+    vendue.premierEmpire = vendue.empire && !this.empire;
     if (vendue.victoire) this.fini = true;
+    if (vendue.empire) this.empire = true;
     this.argent += vendue.prix;
     this.ventes++;
     this.derniereVente = this.temps;
     this.bonus = 0;
-    // Le bonhomme ne bouge pas : la boule neuve apparaît à ses pieds.
+    // La boule neuve apparaît aux pieds du bonhomme ; après une boule géante, on l'invite au comptoir.
+    const loin = Math.hypot(this.jx - S.zone.x, this.jz - S.zone.z), proche = S.fermetureBoutique - 3;
+    if (loin > proche) { this.jx = S.zone.x + ((this.jx - S.zone.x) * proche) / loin; this.jz = S.zone.z + ((this.jz - S.zone.z) * proche) / loin; }
     this.diametre = B.diametreDepart;
     this.auMax = false;
     this.x = this.jx + Math.sin(this.cap) * this.ecart;
@@ -204,12 +239,12 @@ export class Jeu {
   }
 
   peutAcheter(type) {
-    const cout = coutSuivant(type, this.niveaux[type]);
+    const cout = this.niveaux[type] < this.plafond ? coutSuivant(type, this.niveaux[type]) : null;
     return cout !== null && this.argent >= cout;
   }
 
   acheter(type) {
-    if (!TYPES.includes(type) || this.niveaux[type] >= NIVEAU_MAX) return false;
+    if (!TYPES.includes(type) || this.niveaux[type] >= this.plafond) return false;
     const ok = this.boutique && this.peutAcheter(type);
     if (ok) {
       this.argent -= coutSuivant(type, this.niveaux[type]);
@@ -221,7 +256,7 @@ export class Jeu {
   }
 
   exporter() {
-    const { argent, niveaux, temps, ventes, fini, diametre } = this;
-    return { argent, niveaux: { ...niveaux }, temps, ventes, fini, diametre };
+    const { argent, niveaux, temps, ventes, fini, empire, diametre } = this;
+    return { argent, niveaux: { ...niveaux }, temps, ventes, fini, empire, diametre };
   }
 }

@@ -5,6 +5,7 @@ export const CONFIG = {
   boule: {
     diametreDepart: 0.2,
     croissanceParMetre: 0.04, // m de diamètre gagnés par mètre roulé sur neige fraîche
+    frein: 0.6, // une grosse boule grossit moins vite : croissance ÷ (1 + frein × diamètre)
     diametreMinVente: 0.25, // en dessous, le stand refuse (sinon on revendrait la boule neuve)
   },
 
@@ -18,18 +19,22 @@ export const CONFIG = {
     prixExposant: 2.3,
   },
 
+  // Les 5 premiers niveaux font l'Acte I ; les suivants s'ouvrent après la boule de 6 m.
   ameliorations: {
+    niveauxActe1: 5,
     force: {
-      couts: [25, 120, 500, 2000, 8000],
-      tailleMax: [0.6, 1, 1.6, 2.5, 4, 6],
+      couts: [25, 150, 800, 4000, 15000, 35000, 100000, 250000, 600000],
+      tailleMax: [0.6, 1, 1.6, 2.5, 4, 6, 8, 11, 15, 20],
     },
     pelle: {
-      couts: [40, 180, 700, 2500, 9000],
-      multiplicateur: 1.4, // croissance × 1,4 par niveau
+      couts: [40, 220, 1100, 4500, 16000, 25000, 70000, 180000, 420000],
+      multiplicateur: 1.3, // croissance × 1,3 par niveau
+      multiplicateurActe2: 1.3,
     },
     bottes: {
-      couts: [30, 150, 600, 2200, 8500],
+      couts: [30, 180, 900, 3800, 14000, 20000, 60000, 150000, 360000],
       multiplicateur: 1.15, // vitesse +15 % par niveau (cumulés)
+      multiplicateurActe2: 1.07,
     },
   },
 
@@ -43,6 +48,26 @@ export const CONFIG = {
     },
   },
 
+  // Acte II : la clôture tombe et NOTRE boule avale le décor. Bonus ajouté au prix de la prochaine vente.
+  acte2: {
+    taille: 120,
+    resolution: 512,
+    victoire: 20,
+    retour: 80, // secondes avant qu'une chose avalée soit reconstruite
+    proies: {
+      sapin: { tailleParEchelle: 4.2, bonus: 0.02 }, // taille nécessaire = 4,2 × échelle du sapin
+      cadeaux: { tailleMin: 4.5, bonus: 0.04 },
+      camarade: { tailleMin: 4.8, bonus: 0.05 },
+      lampadaire: { tailleMin: 4.5, bonus: 0.02 },
+      affiche: { tailleMin: 5, bonus: 0.03 },
+      voiture: { tailleMin: 6.5, bonus: 0.05 },
+      statue: { tailleMin: 8.5, bonus: 0.1 },
+      maison: { tailleMin: 10, bonus: 0.1 },
+      banque: { tailleMin: 13, bonus: 0.3 },
+      mairie: { tailleMin: 16, bonus: 0.4 },
+    },
+  },
+
   // Le concurrent : on absorbe sa boule si la nôtre est plus grosse.
   rival: {
     arrivee: 20, // secondes de jeu après l'achat du premier niveau de Force
@@ -52,6 +77,7 @@ export const CONFIG = {
     croissance: 0.07,
     tailleRelative: 0.6, // sa taille max, par rapport à la nôtre
     tailleMax: 2.6,
+    tailleMaxActe2: 7,
     bonus: 0.3,
   },
 
@@ -73,13 +99,13 @@ export const CONFIG = {
 
   // Prix des tenues en € (absent = offerte, ou gagnée par un succès).
   tenues: {
-    teteNue: 5, bonnetVert: 15, casquette: 40, beret: 60, fete: 80, cacheOreilles: 90, chantier: 120, toque: 150, seau: 180, lapin: 250,
-    chapka: 300, sapin: 400, cadeau: 500, renne: 600, sorcier: 900, sombrero: 1200, viking: 2000, hautDeForme: 5000, couronne: 25000,
-    ouvrier: 50, pull: 90, lutin: 140, raye: 220, doudoune: 300, noel: 450, pingouin: 600, renneHabit: 700, neige: 800, pdg: 1500, smoking: 2500,
-    general: 3500, sapinHabit: 5000, royal: 15000,
-    moustache: 20, nezRouge: 35, carotte: 60, lunettes: 80, soleil: 250, relief: 300, ski: 450, monocle: 3000,
-    couNu: 5, echarpeRouge: 15, echarpeBleue: 15, supporter: 70, noeud: 120, grelots: 200, guirlande: 350, fraise: 1800,
-    cape: 160, sac: 200, cartable: 240, drapeau: 380, cle: 700, cadeauDos: 900, ailes: 2200, fusee: 8000,
+    teteNue: 40, bonnetVert: 120, casquette: 320, beret: 480, fete: 640, cacheOreilles: 720, chantier: 1900, toque: 2400, seau: 2900, lapin: 4000,
+    chapka: 4800, sapin: 6400, cadeau: 8000, renne: 9600, sorcier: 14000, sombrero: 34000, viking: 56000, hautDeForme: 140000, couronne: 1000000,
+    ouvrier: 400, pull: 720, lutin: 2200, raye: 3500, doudoune: 4800, noel: 7200, pingouin: 9600, renneHabit: 11000, neige: 13000, pdg: 42000, smoking: 70000,
+    general: 98000, sapinHabit: 140000, royal: 600000,
+    moustache: 160, nezRouge: 280, carotte: 480, lunettes: 640, soleil: 4000, relief: 4800, ski: 7200, monocle: 84000,
+    couNu: 40, echarpeRouge: 120, echarpeBleue: 120, supporter: 560, noeud: 1900, grelots: 3200, guirlande: 5600, fraise: 50000,
+    cape: 2600, sac: 3200, cartable: 3800, drapeau: 6100, cle: 11000, cadeauDos: 14000, ailes: 62000, fusee: 220000,
   },
 
   joueur: {

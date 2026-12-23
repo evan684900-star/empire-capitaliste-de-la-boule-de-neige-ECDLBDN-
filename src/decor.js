@@ -1,53 +1,98 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { Assemblage, MAT } from './formes.js';
-import { AFFICHES } from './textes.js';
-import { textureAffiche, textureEnseigne, textureHalo } from './affiches.js';
+import { AFFICHES, PLAQUES } from './textes.js';
+import { textureAffiche, textureEnseigne, textureHalo, texturePlaque } from './affiches.js';
+import { Charpente, MATIERE, NEIGE, BOIS, BOIS_CLAIR, OR, ROUGE, CREME, NUIT, nuance, semis } from './charpente.js';
+import { etoffe } from './couture.js';
+import { Bonhomme } from './bonhomme.js';
+import { sapin, etoile, montagnes, bonhommeDeNeige, cadeau } from './nature.js';
+import * as BATIMENTS from './batiments.js';
 
-const DEMI = CONFIG.jardin.taille / 2;
+const DEMI = CONFIG.jardin.taille / 2, DEMI2 = CONFIG.acte2.taille / 2, PROIES = CONFIG.acte2.proies;
 const LUMIERES = ['#ff4a3d', '#ffd23f', '#4fd67a', '#4db4ff', '#ff8ae0'];
-const NEIGE = '#eef4ff', BOIS = '#7a4a2b', BOIS_CLAIR = '#a9713f';
 
 const couleurs = (...c) => c.map((x) => new THREE.Color(x));
 const HEURES = {
   bas: couleurs('#e0a9ad', '#5d5f9f'), milieu: couleurs('#6a6fb8', '#26357c'), haut: couleurs('#1a2260', '#090e2e'),
   ambiance: couleurs('#a9baff', '#8ca2ff'), soleil: couleurs('#ffb98a', '#b9c8ff'),
 };
+const alea = semis(7);
 
-// Hasard reproductible : le jardin est le même à chaque visite.
-let graine = 7;
-const alea = (a = 0, b = 1) => { graine = (graine * 16807) % 2147483647; return a + (graine / 2147483647) * (b - a); };
+// Le bourg, au-delà de la clôture : on le voit dès le début, on l'avale à l'Acte II.
+const MAISONS = [
+  { x: -44, z: -40, a: 0.6, mur: '#3f6d8c', toit: '#3a3f5c', porte: '#8a1420', volet: '#e9dfd0' },
+  { x: -49, z: -8, a: 1.5, mur: '#d9a441', toit: '#5a2f33', porte: '#25603f', volet: '#7a3029' },
+  { x: -45, z: 27, a: 2.1, mur: '#7a9a6a', toit: '#4a3a4c', porte: '#33539c', volet: '#fff2d8' },
+  { x: 49, z: 6, a: -1.6, mur: '#3f6d8c', toit: '#3a3f5c', porte: '#8a1420', volet: '#e9dfd0' },
+  { x: 43, z: 39, a: -2.4, mur: '#d9a441', toit: '#5a2f33', porte: '#25603f', volet: '#7a3029' },
+  { x: -7, z: 48, a: 3.0, mur: '#7a9a6a', toit: '#4a3a4c', porte: '#33539c', volet: '#fff2d8' },
+];
+const MAIRIE = { x: 2, z: -48, a: 0 }, BANQUE = { x: 43, z: -36, a: -0.75 };
+const VOITURES = [[-36, -29, 0.5, '#c4262e'], [-38, 6, 1.7, '#3d8fb8'], [38, -14, 0.2, '#e0a92a'], [34, 26, -0.7, '#3d8f5c'], [14, 40, 1.4, '#c4262e'], [-23, 41, -1.2, '#e0a92a'], [16, -39, 1.3, '#3d8fb8']];
+const LAMPADAIRES = [[-9, -37], [12, -35.5], [-34, -14], [-36, 17], [36, -23], [38, 15], [25, 37], [-13, 38], [6, 37], [-33, 34], [34, -5], [-27, -38]];
+
+/** Transforme un point du repère d'un objet vers le monde. */
+const placer = ([px, py, pz], x, z, a = 0, e = 1) => [x + (px * Math.cos(a) + pz * Math.sin(a)) * e, py * e, z + (-px * Math.sin(a) + pz * Math.cos(a)) * e];
 
 export class Decor {
   constructor(scene) {
     this.scene = scene;
     this.obstacles = []; // cercles { x, z, r }
+    this.proies = []; // ce que NOTRE boule peut avaler à l'Acte II
     this.caches = []; // objets qui deviennent fantômes devant la caméra
     this.ampoules = [];
     this.lueurs = []; // [x, z, demi-largeur, demi-profondeur]
     this.temps = 0;
+    this.geos = {};
 
     this.ciel();
     this.eclairage();
-    this.montagnes();
-    this.cloture();
+    this.scene.add(montagnes().mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), false));
     this.maison(CONFIG.maison.x, CONFIG.maison.z);
     this.stand();
     this.sapins();
     this.affiches();
-    this.bonhommeDeNeige(-3.75, -13);
-    this.cadeaux(3.1, -13.3);
+    this.coinDuStand();
+    this.bourg();
+    this.foret();
+    this.cloture();
+    this.frontiere();
+    this.statue();
     this.allumerGuirlandes();
     this.allumerFlaques();
   }
 
+  /**
+   * Pose un objet. « proie » : son genre dans config.js, s'il peut être avalé ;
+   * cercles : ses obstacles, dans son propre repère [x, z, r].
+   */
+  installer(geo, { x, z, a = 0, e = 1, r, h, cercles = [], proie, ombre = true, enfants = [], suspendre, lueurs = [], sapin: arbre = false }) {
+    const mesh = new THREE.Mesh(geo, MATIERE.opaque);
+    mesh.castShadow = ombre; mesh.receiveShadow = true;
+    mesh.position.set(x, 0, z); mesh.rotation.y = a; mesh.scale.setScalar(e);
+    if (enfants.length) mesh.add(...enfants);
+    this.scene.add(mesh);
+    const cache = { mesh, x, z, r: r * e, h: h * e, sapin: arbre, secousse: 0 };
+    this.caches.push(cache);
+    const obstacles = cercles.map(([cx, cz, cr]) => { const [ox, , oz] = placer([cx, 0, cz], x, z, a, e); return { x: ox, z: oz, r: cr * e }; });
+    this.obstacles.push(...obstacles);
+    const n = this.ampoules.length, l = this.lueurs.length;
+    if (suspendre) suspendre((p) => this.ampoules.push(placer(p, x, z, a, e)));
+    for (const [lx, lz, d] of lueurs) { const [ox, , oz] = placer([lx, 0, lz], x, z, a, e); this.lueurs.push([ox, oz, d * e, d * e]); }
+    if (!proie) return cache;
+    const regle = PROIES[proie];
+    const p = { genre: proie, x, z, r: r * e, tailleMin: regle.tailleMin ?? regle.tailleParEchelle * e, bonus: regle.bonus, obstacles, mesh, echelle: e, cache, ampoules: [n, this.ampoules.length], lueurs: [l, this.lueurs.length], pousse: 1 };
+    this.proies.push(p);
+    return p;
+  }
+
   ciel() {
     const horizon = '#c9a9bf';
-    this.scene.fog = new THREE.Fog(horizon, 40, 235);
+    this.scene.fog = new THREE.Fog(horizon, 45, 330);
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(300, 24, 16),
       new THREE.ShaderMaterial({
-        side: THREE.BackSide, depthWrite: false, fog: false,
+        side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
         uniforms: { bas: { value: new THREE.Color(horizon) }, milieu: { value: new THREE.Color('#5d6bb0') }, haut: { value: new THREE.Color('#131a48') }, nuit: { value: 0 }, temps: { value: 0 } },
         vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `varying vec3 d; uniform vec3 bas, milieu, haut; uniform float nuit, temps;
@@ -73,6 +118,7 @@ export class Decor {
       }),
     );
     dome.frustumCulled = false;
+    dome.renderOrder = -2;
     this.teintesCiel = dome.material.uniforms;
     const pos = [];
     for (let i = 0; i < 350; i++) {
@@ -81,7 +127,8 @@ export class Decor {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const etoiles = new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff3d6', size: 1.8, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.8 }));
+    const etoiles = new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff3d6', size: 1.8, sizeAttenuation: false, fog: false, opacity: 0.8, depthTest: false, depthWrite: false }));
+    etoiles.renderOrder = -1;
     this.voute = new THREE.Group().add(dome, etoiles);
     this.scene.add(this.voute);
   }
@@ -101,44 +148,65 @@ export class Decor {
   }
 
   /** Suspend des ampoules entre deux points, avec un peu de mou. */
-  guirlande(a, b, mou = 0.35, pas = 0.55) {
+  guirlande(poser, a, b, mou = 0.35, pas = 0.55) {
     const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / pas));
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
-      this.ampoules.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - mou * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]);
+      poser([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - mou * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]);
     }
   }
 
+  /** Un côté dessiné une fois, posé quatre fois ; chaque côté bascule d'un bloc quand la clôture tombe. */
   cloture() {
-    const f = new Assemblage(), verres = new Assemblage(), n = 20, pas = (DEMI * 2) / n, bord = DEMI + 0.25;
-    for (let cote = 0; cote < 4; cote++) {
-      const a = (cote * Math.PI) / 2, s = Math.sin(a), c = Math.cos(a);
-      const w = (u, v) => [u * c + v * s, -u * s + v * c];
-      for (const y of [0.4, 0.8]) {
-        const [x, z] = w(0, bord);
-        f.boite(DEMI * 2 + 0.6, 0.1, 0.06, BOIS_CLAIR, x, y, z, [0, a, 0]);
-      }
-      for (let i = 0; i < n * 3; i++) {
-        const [x, z] = w(-DEMI + (i + 0.5) * (pas / 3), bord - 0.05);
-        f.boite(0.2, 1, 0.05, BOIS_CLAIR, x, 0.55, z, [0, a, 0]);
-        f.boite(0.24, 0.07, 0.11, NEIGE, x, 1.08, z, [0, a, 0]);
-      }
-      for (let i = 0; i < n; i++) {
-        const [x, z] = w(-DEMI + i * pas, bord), [x2, z2] = w(-DEMI + (i + 1) * pas, bord);
-        f.boite(0.18, 1.6, 0.18, BOIS, x, 0.8, z, [0, a, 0]);
-        f.sphere(0.17, NEIGE, x, 1.62, z, [1, 0.6, 1], 1);
-        this.guirlande([x, 1.55, z], [x2, 1.55, z2], 0.3);
-        if (i % 5 === 2) this.lanterne(f, verres, x, z, a);
-      }
+    const f = new Charpente(), n = 20, pas = (DEMI * 2) / n, bord = DEMI + 0.25, a0 = semis(3), debut = this.ampoules.length, flaques = this.lueurs.length;
+    for (const y of [0.38, 0.8]) f.planche(DEMI * 2 + 0.6, 0.11, 0.06, nuance(BOIS_CLAIR, -1.5), 0, y, 0.02);
+    for (let i = 0; i < n * 4; i++) {
+      const x = -DEMI + (i + 0.5) * (pas / 4), h = a0(0.88, 1.02), penche = a0(-0.03, 0.03), c = nuance('#b98350', a0(-1.6, 1.2));
+      f.planche(0.22, h, 0.055, c, x, 0.08 + h / 2, -0.04, [0, 0, penche]).cylindre(0, 0.156, 0.16, c, x, 0.16 + h, -0.04, [0, Math.PI / 4, penche], 4).tourner(-1, 0, 0, 0);
+      f.sphere(0.13, NEIGE, x, 0.17 + h, -0.04, [1, a0(0.45, 0.8), 0.75], 1);
     }
-    this.scene.add(f.mesh(), verres.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.4, 2, 1.7) }), false));
+    for (let i = 0; i <= n; i++) {
+      const x = -DEMI + i * pas;
+      f.boite(0.2, 1.6, 0.2, nuance(BOIS, a0(-1, 1)), x, 0.8, 0.04);
+      if (i % 5 === 2) {
+        f.boite(0.36, 0.07, 0.36, NUIT, x, 1.64, 0.04).cylindre(0.13, 0.11, 0.34, '#ffb648', x, 1.86, 0.04, undefined, 6).feu(2.6).cylindre(0.03, 0.24, 0.2, NUIT, x, 2.12, 0.04, undefined, 6).sphere(0.19, NEIGE, x, 2.17, 0.04, [1, 0.45, 1], 1);
+        for (let k = 0; k < 6; k++) f.cylindre(0.012, 0.012, 0.36, NUIT, x + Math.cos(k * 1.047) * 0.135, 1.86, 0.04 + Math.sin(k * 1.047) * 0.135, undefined, 4);
+      } else f.sphere(0.2, NEIGE, x, 1.62, 0.04, [1, 0.6, 1], 2);
+    }
+    f.nappe(DEMI * 2, 1.7, 0.26, { y: 0.02, z: 0.35, nx: 70, nz: 6, goutte: 0.3 }).nappe(DEMI * 2, 0.9, 0.17, { y: 0.02, z: -0.35, nx: 70, nz: 5, goutte: 0.3, graine: 9 });
+    const geo = f.ombrer(0.9, 0.6).geometrie();
+    this.pans = [0, 1, 2, 3].map((cote) => {
+      const a = (cote * Math.PI) / 2, axe = new THREE.Group(), m = new THREE.Mesh(geo, MATIERE.opaque);
+      m.castShadow = m.receiveShadow = true;
+      axe.position.set(Math.sin(a) * bord, 0, Math.cos(a) * bord); axe.rotation.y = a; axe.add(m);
+      this.scene.add(axe);
+      for (let i = 0; i < n; i++) {
+        const x = -DEMI + i * pas;
+        this.guirlande((p) => this.ampoules.push(placer(p, axe.position.x, axe.position.z, a)), [x, 1.55, 0], [x + pas, 1.55, 0], 0.3);
+        if (i % 5 === 2) { const [lx, , lz] = placer([x, 0, -1.1], axe.position.x, axe.position.z, a); this.lueurs.push([lx, lz, 3.4, 3.4]); }
+      }
+      return m;
+    });
+    this.barriere = { ampoules: [debut, this.ampoules.length], lueurs: [flaques, this.lueurs.length], chute: 0 };
   }
 
-  lanterne(f, verres, x, z, a) {
-    f.boite(0.3, 0.06, 0.3, '#2b2436', x, 1.74, z, [0, a, 0]).cylindre(0.03, 0.24, 0.16, '#2b2436', x, 2.2, z, [0, a + Math.PI / 4, 0], 4);
-    for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) f.boite(0.03, 0.36, 0.03, '#2b2436', x + u * 0.11, 1.94, z + v * 0.11);
-    verres.boite(0.17, 0.3, 0.17, '#ffb648', x, 1.92, z, [0, a, 0]);
-    this.lueurs.push([x - Math.sin(a) * 1.1, z - Math.cos(a) * 1.1, 3.4, 3.4]);
+  /** La nouvelle limite du monde : poteaux rayés, cordes et drapeaux. */
+  frontiere() {
+    const f = new Charpente(), n = 10, pas = (DEMI2 * 2) / n;
+    for (let i = 0; i < n; i++) {
+      const x = -DEMI2 + (i + 0.5) * pas;
+      for (let k = 0; k < 5; k++) f.cylindre(0.13, 0.13, 0.5, k % 2 ? CREME : ROUGE, x, 0.25 + k * 0.5, 0, undefined, 10);
+      f.sphere(0.2, OR, x, 2.62, 0).tas(0.6, 0.25, x, 0, 1.3);
+      f.meche([[x, 1.9, 0], [x + pas * 0.25, 1.35, 0], [x + pas * 0.5, 1.15, 0], [x + pas * 0.75, 1.35, 0], [x + pas, 1.9, 0]], 0.05, 0.05, OR);
+      for (let k = 1; k < 8; k++) { const t = k / 8, y = 1.9 - 0.75 * 4 * t * (1 - t); f.planche(0.5, 0.42, 0.03, k % 2 ? ROUGE : CREME, x + pas * t, y - 0.27, 0); }
+    }
+    f.nappe(DEMI2 * 2 + 2, 2.4, 0.4, { z: 0.8, nx: 70, nz: 5, goutte: 0.3 });
+    const geo = f.geometrie();
+    for (let cote = 0; cote < 4; cote++) {
+      const a = (cote * Math.PI) / 2, m = new THREE.Mesh(geo, MATIERE.opaque);
+      m.position.set(Math.sin(a) * (DEMI2 + 0.4), 0, Math.cos(a) * (DEMI2 + 0.4)); m.rotation.y = a; m.receiveShadow = true;
+      this.scene.add(m);
+    }
   }
 
   /** Flaques de lumière chaude sur la neige, sous les lanternes et les fenêtres. */
@@ -146,145 +214,136 @@ export class Decor {
     const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     const m = new THREE.MeshBasicMaterial({ map: textureHalo(), color: '#ffa22e', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     this.flaques = new THREE.InstancedMesh(g, m, this.lueurs.length);
-    const o = new THREE.Object3D();
-    this.lueurs.forEach(([x, z, l, p], i) => { o.position.set(x, 0.035, z); o.scale.set(l, 1, p); o.updateMatrix(); this.flaques.setMatrixAt(i, o.matrix); });
     this.flaques.frustumCulled = false;
+    this.eclairerSol([0, this.lueurs.length], true);
     this.scene.add(this.flaques);
   }
-
-  /** Chaîne de montagnes tout autour, adoucie par la brume. */
-  montagnes() {
-    const f = new Assemblage();
-    for (let i = 0; i < 34; i++) {
-      const a = (i / 34) * Math.PI * 2 + alea(-0.06, 0.06), d = i % 2 ? alea(118, 130) : alea(140, 158);
-      const h = alea(17, 30) * (i % 2 ? 0.75 : 1.35), r = h * alea(1.05, 1.4), x = Math.cos(a) * d, z = Math.sin(a) * d, tour = alea(0, 3);
-      const pierre = new THREE.CylinderGeometry(0, r, h, 7, 3), p = pierre.attributes.position;
-      for (let k = 0; k < p.count; k++) { // sommets bousculés, de façon identique pour les points confondus
-        const s = Math.sin(p.getX(k).toFixed(2) * 12.9 + p.getY(k).toFixed(2) * 78.2 + p.getZ(k).toFixed(2) * 37.7 + i) * r * 0.09;
-        p.setX(k, p.getX(k) + s); p.setZ(k, p.getZ(k) - s);
-      }
-      f.ajouter(pierre, i % 3 ? '#6d78b4' : '#7c80b8', { p: [x, h / 2 - 2, z], r: [0, tour, 0] });
-      f.jupe(r * 0.5, h * 0.5, 0, '#e8eeff', '#ffffff', tour, 6);
-      f.parties.at(-1).translate(x, h * 0.5 - 1.2, z);
+  eclairerSol([debut, fin], oui) {
+    const o = new THREE.Object3D();
+    for (let i = debut; i < fin; i++) {
+      const [x, z, l, p] = this.lueurs[i];
+      o.position.set(x, 0.035, z); o.scale.set(oui ? l : 0, 1, oui ? p : 0); o.updateMatrix(); this.flaques.setMatrixAt(i, o.matrix);
     }
-    const m = f.mesh(MAT.opaque, false);
-    m.receiveShadow = false;
-    this.scene.add(m);
+    this.flaques.instanceMatrix.needsUpdate = true;
+  }
+  /** Allume ou éteint les ampoules et les flaques d'un objet. */
+  eclairer({ ampoules: [a, b], lueurs }, oui) {
+    const y = this.points.geometry.attributes.position;
+    for (let i = a; i < b; i++) y.setY(i, this.ampoules[i][1] - (oui ? 0 : 1000));
+    if (b > a) y.needsUpdate = true;
+    if (lueurs[1] > lueurs[0]) this.eclairerSol(lueurs, oui);
   }
 
-  sapin(x, z, e, { decore = false, ombre = true } = {}) {
-    const f = new Assemblage(), vert = [['#2f7a4a', '#123f2c'], ['#38855a', '#17493a'], ['#2a6b50', '#0f3a30']][Math.floor(alea(0, 3))];
-    f.cylindre(0.16, 0.22, 0.9, BOIS, 0, 0.45, 0, undefined, 7);
-    for (let i = 0; i < 5; i++) {
-      const r = 1.45 - i * 0.24, h = 1.3 - i * 0.08, y = 0.6 + i * 0.62, tour = alea(0, 3), dents = 9 - i;
-      f.jupe(r, h, y, vert[0], vert[1], tour, dents);
-      const k = alea(0.62, 0.8); // la neige couvre plus ou moins chaque étage
-      f.jupe(r * k, h * k, y + h * (1 - k) + 0.05, '#dfe9ff', '#ffffff', tour, dents);
+  /** Trois modèles détaillés près du joueur, trois simplifiés pour la forêt. */
+  planter(x, z, e, { decore = false, loin = false } = {}) {
+    const v = Math.floor(alea(0, 3)), cle = `sapin${v}${loin}`;
+    const geo = this.geos[cle] ??= sapin(semis(31 + v), { variante: v, simple: loin }).geometrie(), enfants = [];
+    if (decore) {
+      this.geos.etoile ??= etoile().geometrie();
+      const m = new THREE.Mesh(this.geos.etoile, MATIERE.opaque);
+      m.scale.setScalar(0.3); m.position.y = 4.4;
+      enfants.push(m);
+      this.geos.boules ??= this.boulesDeNoel();
+      enfants.push(new THREE.Mesh(this.geos.boules, MATIERE.opaque));
     }
-    const m = f.mesh(MAT.opaque, ombre);
-    m.position.set(x, 0, z);
-    m.scale.setScalar(e);
-    this.scene.add(m);
-    this.caches.push({ mesh: m, x, z, r: 1.4 * e, h: 4 * e, sapin: true, secousse: 0 });
-    if (!decore) return;
-    for (let i = 0; i < 26; i++) {
-      const t = i / 26, a = t * 25, r = (1.32 - t * 1.12) * e;
-      this.ampoules.push([x + Math.cos(a) * r, (0.75 + t * 2.75) * e, z + Math.sin(a) * r]);
-    }
-    const etoile = new THREE.Mesh(new THREE.OctahedronGeometry(0.24 * e), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd23a').multiplyScalar(2.2) }));
-    etoile.position.set(x, 4.05 * e, z);
-    this.scene.add(etoile);
+    this.installer(geo, {
+      x, z, e, a: alea(0, 6.283), r: 1.4, h: 4.2, cercles: [[0, 0, 0.62]], proie: 'sapin', sapin: true, enfants,
+      suspendre: decore && ((poser) => { for (let i = 0; i < 40; i++) { const t = i / 40, a = t * 32, r = 1.5 - t * 1.22; poser([Math.cos(a) * r, 0.8 + t * 2.95, Math.sin(a) * r]); } }),
+    });
+  }
+  boulesDeNoel() {
+    const f = new Charpente();
+    for (let i = 0; i < 22; i++) { const t = i / 22, a = i * 2.4, r = 1.42 - t * 1.12; f.sphere(0.09, ['#ffc21a', '#ff2a2a', '#53c7f0', '#ffcb3a'][i % 4], Math.cos(a) * r, 0.72 + t * 2.9, Math.sin(a) * r).cylindre(0.025, 0.025, 0.04, OR, Math.cos(a) * r, 0.82 + t * 2.9, Math.sin(a) * r, undefined, 6); }
+    return f.geometrie();
   }
 
   sapins() {
     // Dans le jardin : assez espacés pour laisser passer une boule de 6 m.
-    for (const [x, z, e] of [[-15, -6, 1.25], [15.5, 1, 1.4], [-10.5, 12, 1.15], [9.5, 17, 1.2], [21, -15, 1.3], [-21.5, 5, 1.1]]) {
-      this.sapin(x, z, e, { decore: true });
-      this.obstacles.push({ x, z, r: 0.62 * e });
-    }
-    // Le long de la clôture, puis la forêt autour.
-    for (const [x, z] of [[-27.6, 27.4], [27.4, 27.6], [27.5, -27.4], [-27.5, -26], [-27.8, -3], [27.7, -8], [27.8, 15], [-27.7, 17], [12, 27.8], [-15, 27.7], [17.5, -27.7], [6.5, -27.9]]) {
-      const e = alea(0.95, 1.3);
-      this.sapin(x, z, e, { decore: alea() < 0.4 });
-      this.obstacles.push({ x, z, r: 0.62 * e });
-    }
-    for (let i = 0; i < 46; i++) {
-      const a = (i / 46) * Math.PI * 2 + alea(-0.05, 0.05), c = Math.cos(a), s = Math.sin(a);
-      const d = (DEMI + alea(5, 17)) / Math.max(Math.abs(c), Math.abs(s));
-      this.sapin(c * d, s * d, alea(1.4, 2.7), { ombre: false });
-    }
+    for (const [x, z, e] of [[-15, -6, 1.25], [15.5, 1, 1.4], [-10.5, 12, 1.15], [9.5, 17, 1.2], [21, -15, 1.3], [-21.5, 5, 1.1]]) this.planter(x, z, e, { decore: true });
+    // Le long de la clôture
+    for (const [x, z] of [[-27.6, 27.4], [27.4, 27.6], [27.5, -27.4], [-27.5, -26], [-27.8, -3], [27.7, -8], [27.8, 15], [-27.7, 17], [12, 27.8], [-15, 27.7], [17.5, -27.7], [6.5, -27.9]]) this.planter(x, z, alea(0.95, 1.3), { decore: alea() < 0.4 });
   }
 
-  maison(x, z) {
-    const f = new Assemblage(), MUR = '#a8423a', CREME = '#f7e6c8';
-    f.boite(10, 3.6, 6, MUR, 0, 1.8, 0);
-    f.boite(10.2, 0.35, 6.2, '#6e6a78', 0, 0.17, 0);
-    for (const s of [-1, 1]) {
-      f.boite(11, 0.22, 4.7, '#5a2f33', 0, 4.78, s * 1.78, [s * 0.68, 0, 0]);
-      f.boite(11.1, 0.2, 4.75, NEIGE, 0, 4.95, s * 1.83, [s * 0.68, 0, 0]);
-      f.boite(0.26, 3.7, 0.26, CREME, s * 4.95, 1.85, 3);
-      // Pignons
-      const p = new THREE.CylinderGeometry(0, 3.05, 2.35, 4, 1);
-      f.ajouter(p, MUR, { p: [s * 4.92, 4.75, 0], r: [0, Math.PI / 4, 0], s: [0.05, 1, 1.39] });
+  /** La forêt autour du jardin, entre les maisons du bourg ; au-delà de la frontière, elle n'est plus qu'une image. */
+  foret() {
+    const pris = this.proies.filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) > DEMI).map((p) => [p.x, p.z, p.r + 2.5]);
+    for (let essai = 0, n = 0; essai < 3000 && n < 58; essai++) {
+      const x = alea(-1, 1) * (DEMI2 - 3), z = alea(-1, 1) * (DEMI2 - 3), e = alea(1.05, 1.75), m = Math.max(Math.abs(x), Math.abs(z));
+      if (m < DEMI + 4 || pris.some(([px, pz, r]) => Math.hypot(x - px, z - pz) < r + 1.4 * e)) continue;
+      pris.push([x, z, 2.6 + 1.4 * e]); n++;
+      this.planter(x, z, e, { loin: true });
     }
-    f.boite(0.9, 2.2, 0.9, '#8a3630', 3, 6, -1);
-    f.boite(1.1, 0.25, 1.1, NEIGE, 3, 7.15, -1);
-    f.boite(1.5, 2.5, 0.14, CREME, 0, 1.4, 3.02);
-    f.boite(1.2, 2.25, 0.16, '#25603f', 0, 1.3, 3.05);
-    f.sphere(0.06, '#f5bf3d', 0.42, 1.25, 3.17, undefined, 1);
-    f.ajouter(new THREE.TorusGeometry(0.33, 0.1, 6, 14), '#2f8a52', { p: [0, 1.9, 3.17] });
-    f.sphere(0.1, '#e02a2a', 0, 1.6, 3.26, undefined, 1);
-    f.boite(2.4, 0.2, 1.2, NEIGE, 0, 0.1, 3.6);
-    for (const fx of [-3.1, 3.1]) {
-      f.boite(1.9, 1.7, 0.14, CREME, fx, 1.95, 3.02);
-      f.boite(2, 0.16, 0.4, NEIGE, fx, 1.08, 3.12);
+    const geo = this.geos.sapin1true ??= sapin(semis(32), { variante: 1, simple: true }).geometrie(), n = 120, o = new THREE.Object3D();
+    const lointains = new THREE.InstancedMesh(geo, MATIERE.opaque, n);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + alea(-0.05, 0.05), c = Math.cos(a), s = Math.sin(a), d = (DEMI2 + alea(6, 50)) / Math.max(Math.abs(c), Math.abs(s)) ** 0.7;
+      o.position.set(c * d, -0.2, s * d); o.rotation.y = alea(0, 6); o.scale.setScalar(alea(1.6, 3.2)); o.updateMatrix(); lointains.setMatrixAt(i, o.matrix);
     }
-    const mur = f.mesh();
-    for (const fx of [-3.1, 3.1]) this.lueurs.push([x + fx, z + 5.2, 2.4, 3.4]);
-    const vitres = new Assemblage();
-    for (const fx of [-3.1, 3.1]) for (const a of [-0.4, 0.4]) for (const b of [-0.36, 0.36]) vitres.boite(0.7, 0.62, 0.05, '#ffd071', fx + a, 1.95 + b, 3.1);
-    const v = vitres.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.9, 1.7, 1.5) }), false);
-    mur.position.set(x, 0, z); v.position.copy(mur.position);
-    this.scene.add(mur, v);
-    this.caches.push({ mesh: mur, x, z, r: 5.6, h: 6.5 });
-    for (const dx of [-3.4, 0, 3.4]) this.obstacles.push({ x: x + dx, z: z + 0.6, r: 2.75 });
-    for (const dx of [-4.7, 4.7]) this.obstacles.push({ x: x + dx, z: z + 2.6, r: 0.5 });
-    this.guirlande([x - 5.4, 3.35, z + 3.75], [x, 3.35, z + 3.75], 0.25, 0.45);
-    this.guirlande([x, 3.35, z + 3.75], [x + 5.4, 3.35, z + 3.75], 0.25, 0.45);
-    for (const s of [-1, 1]) this.guirlande([x + s * 5.5, 3.4, z + 3.7], [x + s * 5.5, 6.3, z], 0.05, 0.45);
+    this.scene.add(lointains);
+  }
+
+  maison(x, z, a = 0, style = {}) {
+    const cle = `maison${style.mur}`, geo = this.geos[cle] ??= BATIMENTS.maison(style).geometrie();
+    this.installer(geo, {
+      x, z, a, r: 5.6, h: 6.8, proie: 'maison',
+      cercles: [[-3.4, 0.6, 2.75], [0, 0.6, 2.75], [3.4, 0.6, 2.75], [-4.7, 2.6, 0.5], [4.7, 2.6, 0.5], [0, 3.6, 1.3]],
+      lueurs: [[-3.1, 5.2, 2.9], [3.1, 5.2, 2.9], [0, 5.6, 2.6]],
+      suspendre: (poser) => {
+        for (const s of [-1, 1]) {
+          this.guirlande(poser, [s * 5.4, 3.3, 3.75], [s * 1.4, 3.3, 3.75], 0.22, 0.42);
+          this.guirlande(poser, [s * 5.6, 3.35, 3.7], [s * 5.6, 6.35, 0], 0.03, 0.42);
+        }
+        for (const s of [-1, 1]) this.guirlande(poser, [s * 1.5, 2.95, 4.5], [0, 3.75, 4.5], 0.02, 0.32);
+      },
+    });
+  }
+
+  plaque(cle, l, y, z) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(l, l * 200 / 1024), new THREE.MeshBasicMaterial({ map: texturePlaque(...PLAQUES[cle]) }));
+    m.position.set(0, y, z);
+    return m;
+  }
+
+  /** Le bourg : maisons, mairie, banque, voitures et lampadaires. */
+  bourg() {
+    for (const { x, z, a, ...style } of MAISONS) this.maison(x, z, a, { ...style, leger: true });
+    this.installer(BATIMENTS.mairie().geometrie(), {
+      ...MAIRIE, r: 8, h: 14, proie: 'mairie', enfants: [this.plaque('mairie', 3.7, 5.35, 3.74)],
+      cercles: [[-5.4, 0, 3.4], [-1.8, 0, 3.6], [1.8, 0, 3.6], [5.4, 0, 3.4], [0, 3.6, 2.4]], lueurs: [[-5, 6, 4], [5, 6, 4], [0, 8, 4]],
+      suspendre: (poser) => { for (const s of [-1, 1]) this.guirlande(poser, [s * 7.7, 6.2, 3.9], [s * 2.2, 6.2, 3.9], 0.35, 0.5); for (const s of [-1, 1]) this.guirlande(poser, [s * 2.2, 11, 3.95], [0, 11, 3.95], 0.25, 0.4); },
+    });
+    this.installer(BATIMENTS.banque().geometrie(), {
+      ...BANQUE, r: 6.6, h: 10, proie: 'banque', enfants: [this.plaque('banque', 4.9, 5.68, 4.64)],
+      cercles: [[-3.3, 0, 3.4], [0, 0.4, 4.2], [3.3, 0, 3.4], [-4.8, 3.4, 1.2], [4.8, 3.4, 1.2]], lueurs: [[0, 6, 5]],
+      suspendre: (poser) => { for (const s of [-1, 1]) this.guirlande(poser, [s * 5.8, 6.3, 4.8], [0, 8.4, 4.8], 0.05, 0.5); },
+    });
+    for (const [x, z, a, c] of VOITURES) this.installer(this.geos[`voiture${c}`] ??= BATIMENTS.voiture(c).geometrie(), { x, z, a, r: 1.7, h: 2, proie: 'voiture', cercles: [[0, 0.95, 0.95], [0, -0.95, 0.95]], lueurs: [[0, 4, 2.2]] });
+    this.geos.lampadaire = BATIMENTS.lampadaire().geometrie();
+    for (const [x, z] of LAMPADAIRES) this.installer(this.geos.lampadaire, { x, z, a: alea(0, 6), r: 0.6, h: 4, proie: 'lampadaire', cercles: [[0, 0, 0.32]], lueurs: [[0, 0, 5]] });
   }
 
   stand() {
     const { position: { x, z }, zone } = CONFIG.stand;
-    const f = new Assemblage();
-    f.boite(4.2, 1, 0.9, BOIS, 0, 0.5, 0.9);
-    f.boite(4.5, 0.12, 1.15, BOIS_CLAIR, 0, 1.05, 0.9);
-    for (let i = -2; i <= 2; i++) f.boite(0.7, 0.8, 0.05, i % 2 ? '#f5bf3d' : '#b3161b', i * 0.82, 0.5, 1.37);
-    f.boite(4.2, 2.6, 0.12, BOIS, 0, 1.3, -1.1);
-    for (const px of [-2.1, 2.1]) for (const pz of [-1.1, 1.3]) f.boite(0.16, 2.9, 0.16, BOIS, px, 1.45, pz);
-    for (let i = 0; i < 9; i++) f.boite(0.55, 0.1, 3.3, i % 2 ? '#fff5de' : '#b3161b', -2.2 + i * 0.55, 3, 0.25, [0.2, 0, 0]);
-    for (const [dx, s] of [[-1.5, 0.7], [-0.4, 0.5], [0.9, 0.8]]) f.sphere(s, NEIGE, dx, 3.25, -0.5, [1.3, 0.35, 1], 1);
-    // Caisse enregistreuse
-    f.boite(0.6, 0.36, 0.45, '#f5bf3d', 1.3, 1.29, 0.9).boite(0.5, 0.26, 0.1, '#2b1013', 1.3, 1.58, 0.8, [-0.3, 0, 0]);
-    // Petites boules en vitrine
-    for (const [dx, s] of [[-1.6, 0.2], [-1.15, 0.15], [-0.82, 0.11]]) f.sphere(s, '#ffffff', dx, 1.11 + s, 0.95, undefined, 1);
-    const m = f.mesh();
-    m.position.set(x, 0, z);
     const enseigne = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.99), new THREE.MeshBasicMaterial({ map: textureEnseigne() }));
-    enseigne.position.set(x, 3.35, z + 2);
-    this.scene.add(m, enseigne);
-    // En reculant dans la zone, la caméra peut passer derrière : le stand s'efface aussi.
-    this.caches.push({ mesh: m, x, z, r: 2.4, h: 3.8 });
-    for (const dx of [-1.6, 0, 1.6]) this.obstacles.push({ x: x + dx, z: z + 0.3, r: 1.25 });
-    this.guirlande([x - 2.4, 2.75, z + 2], [x + 2.4, 2.75, z + 2], 0.12, 0.35);
+    enseigne.position.set(0, 3.62, 1.78);
+    const f = new Charpente();
+    f.boite(4.86, 1.25, 0.14, OR, 0, 3.62, 1.68).nappe(5, 0.4, 0.2, { y: 4.27, z: 1.68, nx: 14, nz: 4 });
+    for (const s of [-1, 1]) f.boite(0.12, 1.4, 0.12, BOIS, s * 1.8, 3.4, 1.55).sphere(0.17, OR, s * 2.43, 4.3, 1.72);
+    this.etal = this.installer(BATIMENTS.stand().geometrie(), {
+      x, z, r: 2.4, h: 4.2, enfants: [f.mesh(), enseigne], cercles: [[-1.6, 0.3, 1.25], [0, 0.3, 1.25], [1.6, 0.3, 1.25]],
+      suspendre: (poser) => { this.guirlande(poser, [-2.5, 2.62, 2.12], [2.5, 2.62, 2.12], 0.1, 0.3); for (const s of [-1, 1]) this.guirlande(poser, [s * 2.5, 4.35, 1.8], [0, 4.55, 1.8], 0.02, 0.35); },
+    });
+    // Le commis : payé en gratitude
+    this.vendeur = new Bonhomme({ tete: 'casquette', manteau: 'smoking', visage: 'moustache', cou: 'noeud' }, { cheveux: '#a9a4ad' });
+    this.vendeur.pose = 'repos';
+    const estrade = this.estrade = new THREE.Group().add(this.vendeur.groupe);
+    estrade.position.set(x - 0.1, 0.42, z + 0.1); estrade.scale.setScalar(1.15);
+    this.scene.add(estrade);
 
     // Zone de vente : anneau au sol et halo vertical visible de loin
     const or = new THREE.MeshBasicMaterial({ color: '#ffb81f', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
     this.anneau = new THREE.Group();
-    for (let i = 0; i < 10; i++) {
-      const arc = new THREE.Mesh(new THREE.RingGeometry(zone.rayon - 0.28, zone.rayon, 10, 1, (i / 10) * Math.PI * 2, 0.42), or);
-      this.anneau.add(arc);
-    }
+    for (let i = 0; i < 10; i++) this.anneau.add(new THREE.Mesh(new THREE.RingGeometry(zone.rayon - 0.28, zone.rayon, 10, 1, (i / 10) * Math.PI * 2, 0.42), or));
     this.anneau.rotation.x = -Math.PI / 2;
     this.anneau.position.set(zone.x, 0.04, zone.z);
     this.halo = new THREE.Mesh(
@@ -299,54 +358,26 @@ export class Decor {
     this.halo.position.set(zone.x, 1.7, zone.z);
     this.scene.add(this.anneau, this.halo);
   }
+  /** Le commis se réjouit pour toi. Lui, il est payé en gratitude. */
+  applaudir(duree) { this.vendeur.pose = 'triomphe'; this.bravo = duree; }
 
   affiches() {
     const poses = [[13, -16, -0.5], [-12.6, -13.4, 0.6], [28, 4, -Math.PI / 2], [-28, -13, Math.PI / 2], [-2, 28, Math.PI], [20.5, 27.8, Math.PI]];
-    const l = 2.5, h = l * (720 / 512);
+    const l = 2.5, h = l * (720 / 512), geo = BATIMENTS.panneau(l, h).geometrie();
     poses.forEach(([x, z, a], i) => {
-      const f = new Assemblage();
-      for (const s of [-1, 1]) f.boite(0.14, h + 1, 0.14, BOIS, s * (l / 2 + 0.05), (h + 1) / 2, -0.05);
-      f.boite(l + 0.1, h + 0.1, 0.08, '#7d0c14', 0, h / 2 + 0.75, -0.02);
-      f.boite(l + 0.4, 0.14, 0.32, NEIGE, 0, h + 0.9, 0);
-      const cadre = f.mesh();
       const image = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshBasicMaterial({ map: textureAffiche(AFFICHES[i]) }));
-      image.position.set(0, h / 2 + 0.75, 0.04);
-      const g = new THREE.Group().add(cadre, image);
-      g.position.set(x, 0, z); g.rotation.y = a;
-      this.scene.add(g);
-      for (const s of [-0.85, 0, 0.85]) this.obstacles.push({ x: x + Math.cos(a) * s, z: z - Math.sin(a) * s, r: 0.45 });
+      image.position.set(0, h / 2 + 0.75, 0.03);
+      this.installer(geo, { x, z, a, r: 1.5, h: h + 1.2, enfants: [image], proie: 'affiche', cercles: [[-0.85, 0, 0.45], [0, 0, 0.45], [0.85, 0, 0.45]], lueurs: [[0, 1.4, 2.4]] });
     });
   }
 
-  /** Le Président-Directeur-Camarade, en haut-de-forme et monocle. */
-  bonhommeDeNeige(x, z) {
-    const f = new Assemblage(), noir = '#231c2e';
-    f.sphere(0.75, '#ffffff', 0, 0.65, 0).sphere(0.52, '#ffffff', 0, 1.6, 0).sphere(0.37, '#ffffff', 0, 2.32, 0);
-    f.cylindre(0.52, 0.52, 0.06, noir, 0, 2.62, 0, undefined, 14).cylindre(0.33, 0.3, 0.6, noir, 0, 2.93, 0, undefined, 14);
-    f.cylindre(0.315, 0.31, 0.12, '#b3161b', 0, 2.72, 0, undefined, 14);
-    f.cylindre(0, 0.07, 0.45, '#f0812b', 0, 2.3, 0.55, [Math.PI / 2, 0, 0], 7);
-    f.sphere(0.045, noir, -0.13, 2.42, 0.34, undefined, 1).sphere(0.045, noir, 0.13, 2.42, 0.34, undefined, 1);
-    f.ajouter(new THREE.TorusGeometry(0.1, 0.02, 5, 14), '#f5bf3d', { p: [0.13, 2.42, 0.37] });
-    f.cylindre(0.4, 0.44, 0.16, '#b3161b', 0, 2, 0, undefined, 12);
-    for (const y of [1.4, 1.65]) f.sphere(0.055, '#f5bf3d', 0, y, 0.5, undefined, 1);
-    for (const s of [-1, 1]) f.cylindre(0.03, 0.045, 0.95, BOIS, s * 0.85, 1.85, 0.05, [0, 0, -s * 1.05], 5);
-    const m = f.mesh();
-    m.position.set(x, 0, z); m.rotation.y = 0.45;
-    this.scene.add(m);
-    this.obstacles.push({ x, z, r: 0.7 });
-  }
-
-  cadeaux(x, z) {
-    const f = new Assemblage();
-    for (const [dx, dz, s, c, r] of [[0, 0, 0.8, '#b3161b', '#f5bf3d'], [0.85, 0.2, 0.6, '#2f7d4b', '#fff5de'], [0.35, 0.75, 0.45, '#f5bf3d', '#b3161b'], [0.1, -0.05, 0.5, '#3d63b8', '#fff5de']]) {
-      const y = c === '#3d63b8' ? 1.05 : s / 2;
-      f.boite(s, s, s, c, dx, y, dz).boite(s * 1.03, s * 1.03, s * 0.18, r, dx, y, dz).boite(s * 0.18, s * 1.03, s * 1.03, r, dx, y, dz);
-      f.sphere(s * 0.14, r, dx - s * 0.12, y + s * 0.58, dz, undefined, 1).sphere(s * 0.14, r, dx + s * 0.12, y + s * 0.58, dz, undefined, 1);
-    }
-    const m = f.mesh();
-    m.position.set(x, 0, z);
-    this.scene.add(m);
-    this.obstacles.push({ x: x + 0.35, z: z + 0.2, r: 0.85 });
+  /** Le Président-Directeur-Camarade et la pile de cadeaux, de part et d'autre du stand. */
+  coinDuStand() {
+    this.installer(bonhommeDeNeige(alea, true).ombrer(0.1, 1).geometrie(), { x: -3.95, z: -13, a: 0.45, r: 0.9, h: 3.2, proie: 'camarade', cercles: [[0, 0, 0.7]] });
+    const f = new Charpente();
+    cadeau(f, 0.82, ROUGE, OR, 0, 0, 0, 0.15); cadeau(f, 0.6, '#2f7d4b', CREME, 0.9, 0, 0.2, -0.3); cadeau(f, 0.46, OR, ROUGE, 0.35, 0, 0.8, 0.5); cadeau(f, 0.5, '#3d63b8', CREME, 0.02, 0.74, -0.03, 0.6); cadeau(f, 0.34, '#5a35a0', OR, 0.95, 0.54, 0.2, 0.2);
+    f.tas(0.9, 0.16, 0.4, 0.2, 1.3);
+    this.installer(f.ombrer(0.6, 0.65).geometrie(), { x: 3.55, z: -13.3, r: 1, h: 1.6, proie: 'cadeaux', cercles: [[0.35, 0.2, 0.85]] });
   }
 
   /** Toutes les ampoules du jardin en un seul nuage de points qui scintille. */
@@ -371,11 +402,13 @@ export class Decor {
           #include <colorspace_fragment>
         }`,
     });
-    this.scene.add(new THREE.Points(g, this.lumieres));
+    this.points = new THREE.Points(g, this.lumieres);
+    this.points.frustumCulled = false;
+    this.scene.add(this.points);
   }
 
   /** Plus tu t'enrichis, plus la nuit tombe : 0 = crépuscule, 1 = nuit de Noël. */
-  heureVoulue(jeu) { return (jeu.niveaux.force + jeu.niveaux.pelle + jeu.niveaux.bottes) / 15; }
+  heureVoulue(jeu) { return Math.min(1, (jeu.niveaux.force + jeu.niveaux.pelle + jeu.niveaux.bottes) / 15); }
   fixerHeure(jeu) { this.heure = this.heureVoulue(jeu); this.peindreHeure(); }
 
   peindreHeure() {
@@ -389,31 +422,50 @@ export class Decor {
     this.lampe.intensity = 16 + h * 14;
   }
 
-  /** Statue dorée du bonhomme et de NOTRE boule, offerte après la victoire. */
-  statue(visible) {
-    const { x, z, rayon } = CONFIG.statue;
-    if (!this.monument) {
-      const f = new Assemblage(), or = '#e8ac2a', clair = '#ffd35c';
-      f.boite(2.6, 0.5, 2.6, '#8f8aa0', 0, 0.25, 0).boite(2, 1, 2, '#b3161b', 0, 1, 0).boite(2.2, 0.14, 2.2, or, 0, 1.55, 0).boite(2.7, 0.1, 2.7, NEIGE, 0, 0.52, 0);
-      f.sphere(0.72, clair, 0, 2.3, 0.35);
-      f.cylindre(0.13, 0.2, 0.5, or, 0, 2.15, -0.68, [0.3, 0, 0]).sphere(0.17, or, 0, 2.56, -0.56).cylindre(0.03, 0.17, 0.3, clair, 0, 2.8, -0.58, [-0.2, 0, 0]);
-      for (const s of [-1, 1]) f.cylindre(0.045, 0.05, 0.45, or, s * 0.19, 2.35, -0.42, [1.4, 0, 0]).cylindre(0.06, 0.06, 0.35, or, s * 0.09, 1.78, -0.76);
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; f.boite(0.07, 0.42, 0.05, clair, Math.cos(a) * 1.02, 2.3 + Math.sin(a) * 1.02, 0.35, [0, 0, a - Math.PI / 2]); }
-      this.monument = f.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: '#6b4306' }));
-      this.monument.position.set(x, 0, z);
-      this.monument.rotation.y = Math.PI * 0.62;
-      this.scene.add(this.monument);
-      this.socle = { x, z, r: rayon };
-    }
-    this.monument.visible = visible;
-    const i = this.obstacles.indexOf(this.socle);
-    if (visible && i < 0) this.obstacles.push(this.socle);
-    if (!visible && i >= 0) this.obstacles.splice(i, 1);
+  /** Statue dorée du bonhomme et de NOTRE boule, dressée à l'ouverture de l'Acte II. */
+  statue() {
+    const { x, z, rayon } = CONFIG.statue, f = new Charpente();
+    f.boite(3, 0.3, 3, '#7f7a90', 0, 0.15, 0).boite(2.6, 0.3, 2.6, '#9a94ab', 0, 0.42, 0).boite(2, 1.1, 2, '#8a1420', 0, 1.1, 0).boite(2.25, 0.16, 2.25, OR, 0, 1.68, 0).boite(2.2, 0.12, 2.2, OR, 0, 0.62, 0);
+    for (let i = 0; i < 4; i++) { const d = f.parties.length; f.cylindre(0.3, 0.3, 0.06, OR, 0, 1.13, 1.01, [Math.PI / 2, 0, 0], 20).sphere(0.16, '#ffffff', 0, 1.13, 1.05, [1, 1, 0.5]); f.replacer(d, new THREE.Matrix4().makeRotationY(i * Math.PI / 2)); }
+    f.nappe(2.95, 0.5, 0.16, { y: 0.32, z: 1.3, nx: 10, nz: 5 }).tas(0.7, 0.22, 1.5, 0.6).tas(0.8, 0.25, -1.4, -0.8);
+    f.sphere(0.72, '#ffcb3a', 0, 2.45, 0.42, undefined, 5);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; f.cylindre(0, 0.05, i % 2 ? 0.34 : 0.55, '#ffc21a', Math.cos(a) * 1.05, 2.45 + Math.sin(a) * 1.05, 0.42, [0, 0, a - Math.PI / 2], 6); }
+    const p = this.installer(f.ombrer(1, 0.7).geometrie(), { x, z, a: Math.PI * 0.62, r: rayon, h: 3.6, proie: 'statue', cercles: [[0, 0, rayon]], lueurs: [[0, 0, 4]] });
+    this.proies.pop(); this.obstacles.pop(); // elle n'existe pas encore
+    p.mesh.visible = false;
+    this.monument = p;
   }
+  dorer(tenue) {
+    this.idole?.groupe.removeFromParent();
+    this.idole = new Bonhomme(tenue, { materiau: etoffe({ vertexColors: false, color: '#f0b02c', emissive: '#5a3604' }) });
+    this.idole.pose = 'triomphe';
+    this.idole.poser({ jx: 0, jz: 0, diametre: 1 }, 0, 0);
+    this.idole.groupe.position.set(0, 1.75, -0.55); this.idole.groupe.scale.setScalar(1.35);
+    this.monument.mesh.add(this.idole.groupe);
+  }
+
+  /** Ouvre ou referme l'Acte II : clôture, bourg et statue. */
+  acte2(oui, tenue, anime = false) {
+    const b = this.barriere, m = this.monument;
+    b.chute = oui ? (anime ? 0.001 : 1) : 0;
+    for (const p of this.pans) { p.visible = b.chute < 1; p.rotation.x = 0; p.position.y = 0; }
+    this.eclairer(b, !oui);
+    this.eclairer(m, oui);
+    m.mesh.visible = oui;
+    if (oui) this.dorer(tenue);
+    const present = this.proies.includes(m);
+    if (oui && !present) { this.proies.push(m); this.obstacles.push(...m.obstacles); }
+    if (!oui && present) { this.proies.splice(this.proies.indexOf(m), 1); this.obstacles.splice(this.obstacles.indexOf(m.obstacles[0]), 1); }
+  }
+
+  /** La proie est collée à NOTRE boule : elle quitte le paysage. */
+  retirer(p) { p.mesh.visible = false; p.cache.parti = true; this.eclairer(p, false); }
+  /** Le peuple a tout reconstruit, à ses frais. */
+  rebatir(p) { p.mesh.visible = true; p.cache.parti = false; p.pousse = 0.02; p.mesh.scale.setScalar(p.echelle * 0.02); this.eclairer(p, true); }
 
   /** Secoue le sapin touché et le renvoie, ou null si l'obstacle n'en est pas un. */
   secouer(x, z) {
-    const s = this.caches.find((c) => c.sapin && Math.hypot(c.x - x, c.z - z) < c.r + 0.3);
+    const s = this.caches.find((c) => c.sapin && !c.parti && Math.hypot(c.x - x, c.z - z) < c.r + 0.3);
     if (s) s.secousse = 1;
     return s ?? null;
   }
@@ -429,12 +481,29 @@ export class Decor {
     this.anneau.rotation.z = this.temps * 0.4;
     this.halo.material.uniforms.force.value = 0.24 + 0.08 * Math.sin(this.temps * 3);
 
+    // Le commis suit NOTRE boule des yeux
+    if (this.bravo > 0) { this.bravo -= dt; if (this.bravo <= 0) this.vendeur.pose = 'repos'; }
+    this.vendeur.poser({ jx: 0, jz: 0, diametre: 1 }, dt, THREE.MathUtils.clamp(Math.atan2(jeu.x - this.estrade.position.x, jeu.z - this.estrade.position.z), -0.9, 0.9));
+
+    // La clôture s'abat vers l'extérieur, un côté après l'autre, puis la neige l'avale.
+    const b = this.barriere;
+    if (b.chute > 0 && b.chute < 1) {
+      b.chute = Math.min(1, b.chute + dt / 4.5);
+      this.pans.forEach((p, i) => {
+        const t = THREE.MathUtils.clamp((b.chute * 4.5 - i * 0.35) / 0.9, 0, 1), rebond = t < 1 ? t * t : 1 - Math.max(0, Math.sin((b.chute * 4.5 - i * 0.35 - 0.9) * 9)) * 0.05 * Math.max(0, 1.5 - b.chute * 2);
+        p.rotation.x = rebond * Math.PI * 0.49;
+        p.position.y = -Math.max(0, b.chute - 0.6) * 1.6;
+        p.visible = b.chute < 1;
+      });
+    }
+    for (const p of this.proies) if (p.pousse < 1) { p.pousse = Math.min(1, p.pousse + dt * 0.8); p.mesh.scale.setScalar(p.echelle * p.pousse * (1 + Math.sin(p.pousse * Math.PI) * 0.15)); }
+
     // L'ombre suit la boule ; son cadre grandit avec elle.
-    const l = 11 + jeu.diametre * 2.5, s = this.soleil, o = s.shadow.camera;
+    const l = 11 + jeu.diametre * 2.5, s = this.soleil, o = s.shadow.camera, k = Math.max(1, l / 24);
     s.target.position.set(jeu.x, 0, jeu.z);
-    s.position.set(jeu.x + 31, 21, jeu.z + 9); // lumière rasante : longues ombres
+    s.position.set(jeu.x + 31 * k, 21 * k, jeu.z + 9 * k); // lumière rasante : longues ombres
     if (Math.abs(o.right - l) > 0.5) {
-      o.left = o.bottom = -l; o.right = o.top = l; o.near = 1; o.far = 80;
+      o.left = o.bottom = -l; o.right = o.top = l; o.near = 1; o.far = 80 * k;
       o.updateProjectionMatrix();
     }
 
@@ -442,14 +511,18 @@ export class Decor {
     const cx = cam.position.x, cz = cam.position.z, dx = jeu.x - cx, dz = jeu.z - cz, d2 = dx * dx + dz * dz;
     const but = jeu.diametre * 0.5;
     for (const c of this.caches) {
+      if (c.parti) continue;
       if (c.secousse > 0) {
         c.secousse = Math.max(0, c.secousse - dt * 1.4);
-        c.mesh.rotation.z = Math.sin(c.secousse * 28) * 0.05 * c.secousse;
+        c.mesh.rotation.x = Math.sin(c.secousse * 28) * 0.05 * c.secousse;
       }
       const t = Math.min(1, Math.max(0, ((c.x - cx) * dx + (c.z - cz) * dz) / d2));
       const loin = Math.hypot(cx + dx * t - c.x, cz + dz * t - c.z);
-      const devant = t < 0.96 && loin < c.r + but * t && cam.position.y + (but - cam.position.y) * t < c.h;
-      c.mesh.material = devant ? MAT.fantome : MAT.opaque;
+      const devant = (Math.hypot(cx - c.x, cz - c.z) < c.r + 0.5 && cam.position.y < c.h) || (t < 0.96 && loin < c.r + but * t && cam.position.y + (but - cam.position.y) * t < c.h);
+      if (c.devant === devant) continue;
+      c.devant = devant;
+      c.mesh.material = devant ? MATIERE.fantome : MATIERE.opaque;
+      for (const enfant of c.mesh.children) enfant.visible = !devant;
     }
   }
 }

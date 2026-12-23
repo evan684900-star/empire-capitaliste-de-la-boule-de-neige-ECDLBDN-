@@ -14,6 +14,7 @@ export function charger() {
     temps: nombre(s.temps),
     ventes: Math.floor(nombre(s.ventes)),
     fini: s.fini === true,
+    empire: s.empire === true,
     diametre: nombre(s.diametre),
     record: nombre(s.record), // meilleur temps, survit à « recommencer »
     son: s.son !== false,

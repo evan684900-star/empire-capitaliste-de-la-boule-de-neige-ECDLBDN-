@@ -11,12 +11,19 @@ export const SUCCES = {
   metre: { nom: 'Classe moyenne', texte: "Vends NOTRE boule à 1 m ou plus.", quand: vente((v) => v.diametre >= 1) },
   bourgeoise: { nom: 'Boule bourgeoise', texte: 'Vends NOTRE boule à 2,5 m ou plus.', quand: vente((v) => v.diametre >= 2.5) },
   victoire: { nom: "Boule d'État", texte: 'Vends NOTRE boule à 6 m.', quand: vente((v) => v.victoire) },
-  rapide: { nom: 'Plan quinquennal en 10 minutes', texte: 'Vends la première boule de 6 m en moins de 10 minutes.', quand: vente((v) => v.premiereVictoire && v.temps < 600) },
+  rapide: { nom: 'Plan quinquennal en 20 minutes', texte: 'Vends la première boule de 6 m en moins de 20 minutes.', quand: vente((v) => v.premiereVictoire && v.temps < 1200) },
+  empire: { nom: 'L\'Empire', texte: 'Vends NOTRE boule à 20 m.', quand: vente((v) => v.empire) },
+  foret: { nom: 'Politique forestière', texte: 'Avale 50 sapins.', ...objectif('foret', 50) },
+  immobilier: { nom: 'Magnat de l\'immobilier', texte: 'Avale 10 maisons.', ...objectif('maisons', 10) },
+  banque: { nom: 'Fusion-acquisition', texte: 'Avale la banque.', quand: (s, e, v) => e === 'avale' && v.genre === 'banque' },
+  mairie: { nom: 'Séparation des pouvoirs', texte: 'Avale la mairie.', quand: (s, e, v) => e === 'avale' && v.genre === 'mairie' },
+  autocritique: { nom: 'Autocritique', texte: 'Avale TA propre statue.', quand: (s, e, v) => e === 'avale' && v.genre === 'statue' },
   naine: { nom: 'Vente à perte', texte: 'Vends NOTRE boule à moins de 30 cm.', quand: vente((v) => v.diametre < 0.3) },
   refus: { nom: 'La dignité du marché', texte: 'Fais refuser une boule minuscule au stand.', quand: (s, e) => e === 'refus' },
   riche1: { nom: 'Petit épargnant', texte: 'Possède 1 000 € d\'un coup.', quand: (s, e, v) => v.argent >= 1000 },
   riche2: { nom: 'Grand capital', texte: 'Possède 10 000 € d\'un coup.', quand: (s, e, v) => v.argent >= 10000 },
   riche3: { nom: 'Le un pour cent', texte: 'Possède 50 000 € d\'un coup.', quand: (s, e, v) => v.argent >= 50000 },
+  riche4: { nom: 'Trop gros pour fondre', texte: 'Possède 1 000 000 € d\'un coup.', quand: (s, e, v) => v.argent >= 1e6 },
   initie: { nom: "Délit d'initié", texte: 'Vends pendant que le prix double.', quand: vente((v) => v.bourse) },
   bonus: { nom: 'Boule à tout faire', texte: 'Vends NOTRE boule avec +100 % de bonus.', quand: vente((v) => v.bonus >= 0.995) },
   opa: { nom: 'OPA hostile', texte: 'Absorbe le concurrent.', ...objectif('absorptions', 1) },
@@ -35,4 +42,4 @@ export const SUCCES = {
   coquet: { nom: 'Garde-robe du peuple', texte: 'Possède 15 pièces de tenue.', quand: (s, e, v) => v.pieces >= 15 },
   luxe: { nom: 'Le luxe pour tous, surtout toi', texte: 'Possède 40 pièces de tenue.', quand: (s, e, v) => v.pieces >= 40 },
 };
-export const STATS = ['ventes', 'absorptions', 'objets', 'sapins', 'distance', 'missions', 'photos'];
+export const STATS = ['ventes', 'absorptions', 'objets', 'sapins', 'distance', 'missions', 'photos', 'foret', 'maisons'];

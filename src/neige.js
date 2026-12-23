@@ -1,22 +1,36 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
-const T = CONFIG.jardin.taille;
-const N = CONFIG.neige.resolution;
-const CASE = T / N;
+// Taille du terrain, cases par côté, côté d'une case : ils changent à l'Acte II.
+let T, N, CASE;
 const PAS_REPOUSSE = 0.1;
 
 /** Grille de neige restante (0 = herbe, 1 = neige fraîche) et sa texture. */
 export class Neige {
   constructor() {
-    this.grille = new Float32Array(N * N).fill(1);
-    this.pixels = new Uint8Array(N * N).fill(255);
-    this.texture = new THREE.DataTexture(this.pixels, N, N, THREE.RedFormat);
+    this.uniformes = { uNeige: { value: null }, uTaille: { value: 1 }, uCase: { value: 1 } };
+    this.dimensionner(false);
+    this.attente = 0;
+    this.sol = this.creerSol();
+  }
+
+  /** Terrain du jardin, ou de l'Acte II ; les traces déjà faites restent en place. */
+  dimensionner(grand) {
+    const taille = grand ? CONFIG.acte2.taille : CONFIG.jardin.taille, n = grand ? CONFIG.acte2.resolution : CONFIG.neige.resolution;
+    if (this.grille && taille === T) return;
+    const grille = new Float32Array(n * n).fill(1), pixels = new Uint8Array(n * n).fill(255);
+    if (this.grille && grand) for (let k = 0; k < grille.length; k++) {
+      const x = ((k % n) + 0.5) / n * taille - taille / 2, z = (Math.floor(k / n) + 0.5) / n * taille - taille / 2;
+      if (Math.max(Math.abs(x), Math.abs(z)) < T / 2) { grille[k] = this.lire(x, z); pixels[k] = grille[k] * 255; }
+    }
+    T = taille; N = n; CASE = T / N;
+    Object.assign(this, { grille, pixels });
+    this.texture?.dispose();
+    this.texture = new THREE.DataTexture(pixels, N, N, THREE.RedFormat);
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
     this.texture.unpackAlignment = 1;
     this.texture.needsUpdate = true;
-    this.attente = 0;
-    this.sol = this.creerSol();
+    this.uniformes.uNeige.value = this.texture; this.uniformes.uTaille.value = T; this.uniformes.uCase.value = CASE * 0.8;
   }
 
   remplir() {
@@ -87,13 +101,14 @@ export class Neige {
   creerSol() {
     const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     mat.onBeforeCompile = (s) => {
-      s.uniforms.uNeige = { value: this.texture };
+      Object.assign(s.uniforms, this.uniformes);
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vSol;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSol = vec2(position.x, -position.y);');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform sampler2D uNeige;
+          uniform float uTaille, uCase;
           varying vec2 vSol;
           float hasard(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           float bruit(vec2 p) {
@@ -101,7 +116,7 @@ export class Neige {
             return mix(mix(hasard(i), hasard(i + vec2(1, 0)), f.x), mix(hasard(i + vec2(0, 1)), hasard(i + vec2(1, 1)), f.x), f.y);
           }
           float neigeEn(vec2 p) {
-            vec2 uv = p / ${T.toFixed(1)} + .5;
+            vec2 uv = p / uTaille + .5;
             vec2 d = step(vec2(0), uv) * step(uv, vec2(1));
             return mix(1., texture2D(uNeige, uv).r, d.x * d.y);
           }`)
@@ -126,12 +141,12 @@ export class Neige {
           outgoingLight += vec3(1., .96, .88) * step(.965, tirage) * eclat * rond * blanc * 2.4 * smoothstep(26., 5., length(vViewPosition));
           #include <opaque_fragment>`)
         .replace('#include <normal_fragment_maps>', `
-          float e = ${(CASE * 0.8).toFixed(4)};
+          float e = uCase;
           vec2 pente = vec2(neigeEn(vSol + vec2(e, 0.)) - neigeEn(vSol - vec2(e, 0.)), neigeEn(vSol + vec2(0., e)) - neigeEn(vSol - vec2(0., e)));
           vec2 dune = vec2(bruit(vSol * .8 + 7.) - .5, bruit(vSol * .8 + 31.) - .5) * .42;
           normal = normalize((viewMatrix * vec4(normalize(vec3(-pente.x * .9 + dune.x, 1., -pente.y * .9 + dune.y)), 0.)).xyz);`);
     };
-    const sol = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), mat);
+    const sol = new THREE.Mesh(new THREE.PlaneGeometry(620, 620), mat);
     sol.rotation.x = -Math.PI / 2;
     sol.receiveShadow = true;
     return sol;
